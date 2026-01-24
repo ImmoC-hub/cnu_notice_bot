@@ -12,11 +12,11 @@ from langchain_openai import ChatOpenAI
 
 app = FastAPI()
 templates = Jinja2Templates(directory="app/templates")
-
+ 
 MAX_BYTES = 20 * 1024 * 1024  # 20MB 권장 (원하면 조절)
 
 
-def extract_text_from_pdf_bytes(pdf_bytes: bytes)c -> str:
+def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:
     reader = PdfReader(BytesIO(pdf_bytes))
     texts = []
     for page in reader.pages:
@@ -29,7 +29,7 @@ def extract_text_from_pdf_bytes(pdf_bytes: bytes)c -> str:
 async def summarize_bullets(text: str) -> str:
     # Responses API를 쓰도록 설정 (LangChain 문서 참고) :contentReference[oaicite:4]{index=4}
     llm = ChatOpenAI(
-        model=os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
+        model=os.getenv("OPENAI_MODEL", "gpt-4.1-nano"),
         temperature=0.2,
         use_responses_api=True,
     )
