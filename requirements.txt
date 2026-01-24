@@ -1,0 +1,7 @@
+fastapi
+uvicorn[standard]
+jinja2
+python-multipart
+pypdf
+langchain
+langchain-openai>=0.3.9
