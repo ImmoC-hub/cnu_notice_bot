@@ -1,14 +1,17 @@
-<!doctype html>
-<html lang="ko">
-<head>
-  <meta charset="utf-8" />
-  <title>PDF Bullet 요약</title>
-</head>
-<body>
-  <h1>PDF Bullet 요약</h1>
+<!doctype html> <!-- HTML5 문서임을 브라우저에 알림 -->
+<html lang="ko"> <!-- 문서의 시작, 주 언어를 한국어로 설정 -->
+<head> <!-- 문서의 메타데이터 영역 시작 -->
+  <meta charset="utf-8" /> <!-- 문자 인코딩을 UTF-8로 설정 -->
+  <title>PDF Bullet 요약</title> <!-- 브라우저 탭에 표시될 제목 -->
+</head> <!-- head 영역 끝 -->
+<body> <!-- 실제 화면에 보이는 내용 영역 시작 -->
+  <h1>PDF Bullet 요약</h1> <!-- 페이지의 가장 큰 제목 -->
   <form action="/summarize" method="post" enctype="multipart/form-data">
-    <input type="file" name="pdf" accept="application/pdf" required />
+    <!-- 파일을 서버(/summarize)로 POST 방식으로 전송하는 폼 -->
+    <input type="file" name="pdf" accept="application/pdf" required>
+    <!-- PDF 파일만 선택 가능하고, 반드시 파일을 선택해야 함 -->
     <button type="submit">요약하기</button>
-  </form>
-</body>
-</html>
+    <!-- 폼을 제출하는 버튼 -->
+  </form> <!-- 폼 영역 끝 -->
+</body> <!-- body 영역 끝 -->
+</html> <!-- HTML 문서 끝 -->
