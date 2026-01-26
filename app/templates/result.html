@@ -2,38 +2,79 @@
 <html lang="ko"> <!-- 문서의 기본 언어를 한국어로 지정 -->
 <head> <!-- 화면에 직접 보이지 않는 메타/설정 정보를 담는 영역 -->
   <meta charset="utf-8" /> <!-- 문자 인코딩을 UTF-8로 설정(한글 깨짐 방지) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1" /> <!-- 모바일/화면 폭 대응 -->
   <title>요약 결과</title> <!-- 브라우저 탭/창 제목에 표시될 텍스트 -->
-  <style>
-    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f6f7fb; }
-    .wrap { max-width: 860px; margin: 0 auto; padding: 24px; }
-    .summary-card {
+  <style> /* 페이지 전체 스타일(간단한 카드 UI) */
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f6f7fb; } /* 기본 글꼴/여백/배경 */
+    .wrap { max-width: 860px; margin: 0 auto; padding: 24px; } /* 중앙 정렬 + 좌우 여백 */
+    h1 { margin: 0 0 16px; font-size: 22px; } /* 최상단 제목 스타일 */
+
+    .summary-card { /* 흰색 카드 박스 */
       background: #fff;
       border: 1px solid rgba(0,0,0,.08);
       border-radius: 16px;
       padding: 20px 22px;
       box-shadow: 0 10px 24px rgba(0,0,0,.06);
     }
-    .summary-card h2 { margin: 0 0 12px; font-size: 18px; }
-    .summary-body { line-height: 1.65; font-size: 15px; color: #111827; }
 
-    .summary-body ul { margin: 10px 0 10px 20px; padding: 0; }
-    .summary-body li { margin: 6px 0; }
-    .summary-body strong { font-weight: 700; }
+    .summary-card h2 { margin: 0 0 12px; font-size: 18px; } /* 카드 안 소제목 */
+    .summary-body { line-height: 1.65; font-size: 15px; color: #111827; } /* 본문 가독성 */
 
-    .summary-body .para { margin: 8px 0; color: #374151; }
-    .summary-body .spacer { height: 10px; }
+    .summary-body ul { margin: 10px 0 10px 20px; padding: 0; } /* 리스트 기본 여백 */
+    .summary-body li { margin: 6px 0; } /* 리스트 항목 간격 */
+    .summary-body strong { font-weight: 700; } /* 강조(굵게) */
+
+    .summary-body .para { margin: 8px 0; color: #374151; } /* 보조 문장(메타) */
+    .summary-body .spacer { height: 10px; } /* 섹션 간 띄우기 */
+
+    .actions { margin-top: 14px; } /* 하단 버튼 영역 */
+    .actions a { display: inline-block; padding: 10px 12px; border-radius: 10px; text-decoration: none; border: 1px solid rgba(0,0,0,.12); color: #111827; background: #fff; } /* 버튼처럼 보이는 링크 */
+    .actions a:hover { background: #f3f4f6; } /* 호버 효과 */
+    .muted { color: #6b7280; } /* 회색 텍스트 */
   </style>
 </head> <!-- head 영역 끝 -->
 <body> <!-- 브라우저 화면에 실제로 렌더링되는 내용 영역 -->
-  <div class = "wrap">
+  <div class="wrap"> <!-- 전체 레이아웃 래퍼 -->
     <h1>요약 결과</h1> <!-- 페이지의 대표 제목(큰 글씨) -->
-    <div class="summary-card">
-      <h2>요약</h2>
-      <div class="summary-body">
-        {{ summary_html | safe }}
-      </div>
-    </div>
-    <a href="/">다시 업로드</a> <!-- 루트(/)로 이동하는 링크(업로드 페이지로 돌아감) -->
-  </div>
+
+    <div class="summary-card"> <!-- 요약 카드 -->
+      <h2>요약</h2> <!-- 카드 제목 -->
+
+      <div class="summary-body"> <!-- 요약 본문 영역 -->
+        {% if summary_ui and summary_ui|length > 0 %} <!-- 요약 데이터가 있을 때만 출력 -->
+          {% for sec in summary_ui %} <!-- 섹션(제목 + 불릿 묶음) 반복 -->
+            <h3>{{ sec.title }}</h3> <!-- 섹션 제목 -->
+            <ul> <!-- 섹션의 최상위 불릿 리스트 -->
+              {% for b in sec.bullets %} <!-- 최상위 불릿 반복 -->
+                <li> <!-- 최상위 불릿 1개 -->
+                  <strong>{{ b.text }}</strong> <!-- 최상위 불릿 텍스트 -->
+                  {% if b.sub and b.sub|length > 0 %} <!-- 하위 불릿이 있으면 -->
+                    <ul> <!-- 하위 불릿 리스트 -->
+                      {% for s in b.sub %} <!-- 하위 불릿 반복 -->
+                        <li>{{ s }}</li> <!-- 하위 불릿 텍스트 -->
+                      {% endfor %} <!-- 하위 불릿 반복 끝 -->
+                    </ul> <!-- 하위 불릿 리스트 끝 -->
+                  {% endif %} <!-- 하위 불릿 조건 끝 -->
+                </li> <!-- 최상위 불릿 1개 끝 -->
+              {% endfor %} <!-- 최상위 불릿 반복 끝 -->
+            </ul> <!-- 섹션의 최상위 불릿 리스트 끝 -->
+            <div class="spacer"></div> <!-- 섹션 간 간격 -->
+          {% endfor %} <!-- 섹션 반복 끝 -->
+        {% else %} <!-- 요약 데이터가 비어있을 때 -->
+          <p class="para muted">요약 결과가 비어있습니다. (PDF 텍스트 추출이 빈약했거나, 요약 응답이 비정상일 수 있어요.)</p> <!-- 안내 문구 -->
+        {% endif %} <!-- 요약 데이터 조건 끝 -->
+
+        {% if truncated %} <!-- 길이 제한으로 일부만 사용했는지 표시 -->
+          <p class="para">※ 문서가 길어서 앞부분 {{ used_chars }}자만 사용해 요약했어요.</p> <!-- 잘림 안내 -->
+        {% endif %} <!-- truncated 조건 끝 -->
+
+        <p class="para muted">원문 글자수: {{ char_count }} / 사용 글자수: {{ used_chars }}</p> <!-- 메타 정보 -->
+      </div> <!-- 요약 본문 영역 끝 -->
+    </div> <!-- 요약 카드 끝 -->
+
+    <div class="actions"> <!-- 하단 액션 -->
+      <a href="/">다시 업로드</a> <!-- 루트(/)로 이동(업로드 페이지로 복귀) -->
+    </div> <!-- 하단 액션 끝 -->
+  </div> <!-- wrap 끝 -->
 </body> <!-- body 영역 끝 -->
 </html> <!-- HTML 문서 끝 -->
