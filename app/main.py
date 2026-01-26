@@ -16,6 +16,76 @@ templates = Jinja2Templates(directory="app/templates")  # 템플릿 폴더 지�
 
 MAX_BYTES = 20 * 1024 * 1024  # 업로드 최대 크기(20MB)
 
+import html
+import re
+
+def md_bullets_to_html(md: str) -> str:
+    """
+    간단 마크다운 렌더러(요약용):
+    - '- ' 불릿과 들여쓰기(2칸 단위)를 <ul><li>로 변환
+    - **bold**를 <strong>으로 변환
+    - 나머지는 안전하게 escape 처리
+    """
+    if not md:
+        return ""
+
+    # 1) 먼저 전체를 escape 해서 HTML 주입을 막음
+    s = html.escape(md)
+
+    # 2) **bold** 처리 (escape 이후라 안전)
+    s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+
+    lines = s.splitlines()
+    out = []
+    stack = []  # 현재 열린 <ul> 들의 깊이
+
+    def open_ul():
+        out.append("<ul>")
+        stack.append("ul")
+
+    def close_ul():
+        if stack:
+            out.append("</ul>")
+            stack.pop()
+
+    for raw in lines:
+        # 줄 끝 공백 제거
+        line = raw.rstrip()
+
+        # 빈 줄은 문단 간격으로 처리
+        if not line.strip():
+            out.append('<div class="spacer"></div>')
+            continue
+
+        # 들여쓰기 깊이(2칸=1레벨) 계산
+        indent = len(line) - len(line.lstrip(" "))
+        level = indent // 2
+
+        # 불릿인지 확인: "- " 로 시작
+        stripped = line.lstrip(" ")
+        is_bullet = stripped.startswith("- ")
+
+        if is_bullet:
+            text = stripped[2:].strip()
+
+            # 현재 ul 깊이를 level에 맞춤
+            while len(stack) > level + 1:  # +1은 li가 속할 ul
+                close_ul()
+            while len(stack) < level + 1:
+                open_ul()
+
+            out.append(f"<li>{text}</li>")
+        else:
+            # 불릿이 아닌 줄은 현재 리스트 밖/안에 상관없이 문단으로
+            # (리스트 바로 아래 설명이 오면 보기 좋게)
+            out.append(f'<p class="para">{line.strip()}</p>')
+
+    # 남은 ul 닫기
+    while stack:
+        close_ul()
+
+    return "\n".join(out)
+
 def extract_text_from_pdf_bytes(pdf_bytes: bytes) -> str:  # PDF 바이트 → 추출 텍스트 문자열
     reader = PdfReader(BytesIO(pdf_bytes))  # 메모리 스트림을 PDF 리더에 전달
     texts = []  # 페이지별 텍스트 저장용
@@ -32,11 +102,45 @@ async def summarize_bullets(text: str) -> str:  # 텍스트 → bullet 요약(�
         use_responses_api=True,  # Responses API 사용
     )
 
-    def to_text(x) -> str:  # 응답 content를 안전하게 문자열로 변환
-        """r.content가 str일 수도, list일 수도 있어서 안전하게 문자열로 통일"""  # 변환 이유 설명
-        if  isinstance(x, list):  # 리스트면
-            return "\n".join(str(item) for item in x)  # 각 항목을 줄바꿈으로 합침
-        return str(x)  # 그 외 타입은 문자열로 변환
+    def to_text(x) -> str:
+        """
+        Responses API를 쓰면 r.content가
+        - str 이거나
+        - list[dict] (예: {"type":"text","text":"..."}) 일 수 있음
+        그래서 '텍스트만' 안전하게 뽑아 문자열로 통일
+        """
+        if x is None:
+            return ""
+
+        # 이미 문자열이면 그대로
+        if isinstance(x, str):
+            return x
+
+        # dict 한 덩어리면 text 우선
+        if isinstance(x, dict):
+            if x.get("type") == "text" and "text" in x:
+                return x["text"]
+            # 혹시 다른 키로 들어오면 fallback
+            return x.get("text") or x.get("content") or str(x)
+
+        # list면 각 원소에서 text만 모으기
+        if isinstance(x, list):
+            parts = []
+            for item in x:
+                if isinstance(item, str):
+                    parts.append(item)
+                elif isinstance(item, dict):
+                    if item.get("type") == "text" and "text" in item:
+                        parts.append(item["text"])
+                    else:
+                        parts.append(item.get("text") or item.get("content") or str(item))
+                else:
+                    parts.append(str(item))
+            return "\n".join(p for p in parts if p)
+
+        # 그 외 타입은 문자열로
+        return str(x)
+
 
     splitter = RecursiveCharacterTextSplitter(  # 텍스트 분할기 생성
         chunk_size=1800,  # chunk 목표 길이(문자 기준)
@@ -91,9 +195,10 @@ async def summarize(request: Request, pdf: UploadFile = File(...)):  # PDF 업�
     # '처리 후 삭제' 정책:  # 디스크 저장 없이 메모리에서 처리한다는 설명
     # - 디스크 저장을 안 했고,  # 파일을 저장하지 않음
     # - data/text는 요청 처리 후 스코프 종료로 해제됩니다.  # 요청 끝나면 지역변수는 참조가 사라짐
-    summary = await summarize_bullets(text)  # 텍스트를 bullet 요약
+    summary_text = await summarize_bullets(text)  # 텍스트를 bullet 요약
+    summary_html = md_bullets_to_html(summary_text)
 
     return templates.TemplateResponse(  # 결과 페이지 렌더링 응답
         "result.html",  # 결과 템플릿
-        {"request": request, "summary": summary},  # 템플릿 변수 주입
+        {"request": request, "summary_text": summary_text, "summary_html": summary_html},  # 템플릿 변수 주입
     )
