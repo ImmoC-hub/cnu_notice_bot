@@ -1,1 +1,1 @@
-# SideProject-SmartCalender
+PDF를 넣으면 LLM이 요약해주는 웹!

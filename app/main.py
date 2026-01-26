@@ -34,7 +34,7 @@ async def summarize_bullets(text: str) -> str:  # 텍스트 → bullet 요약(�
 
     def to_text(x) -> str:  # 응답 content를 안전하게 문자열로 변환
         """r.content가 str일 수도, list일 수도 있어서 안전하게 문자열로 통일"""  # 변환 이유 설명
-        if isinstance(x, list):  # 리스트면
+        if  isinstance(x, list):  # 리스트면
             return "\n".join(str(item) for item in x)  # 각 항목을 줄바꿈으로 합침
         return str(x)  # 그 외 타입은 문자열로 변환
 
