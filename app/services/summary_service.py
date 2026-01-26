@@ -11,16 +11,14 @@ SYS_PROMPT = (
     "- 중복 내용 최소화\n"
 )
 
-async def summarize_structured(text: str) -> SummaryDoc:
-    llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0)  # 결정적 출력
+async def summarize_structured(text: str) -> SummaryDoc: #  ainvoke 사용을 위해 async 사용.
+    llm = ChatOpenAI(model=OPENAI_MODEL, temperature=0)  # temperature = 0 -> 결정적 출력
     structured_llm = llm.with_structured_output(SummaryDoc)  # 스키마 강제
 
     messages = [
         SystemMessage(content=SYS_PROMPT),
-        HumanMessage(content=f"다음 내용을 구조화 요약하세요:\n\n{text}"),
+        HumanMessage(content=f"다음 내용을 구조화 요약하세요:\n{text}"),
     ]
 
-    result = await structured_llm.ainvoke(messages)  # 비동기 호출
-    if isinstance(result, SummaryDoc):  # 이미 객체면
-        return result
+    result = await structured_llm.ainvoke(messages)  # 비동기 호출(동기는 invoke)
     return SummaryDoc.model_validate(result)  # dict면 검증 후 변환

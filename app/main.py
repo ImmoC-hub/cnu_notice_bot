@@ -11,7 +11,7 @@ app = FastAPI()  # 앱 생성
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))  # 템플릿 폴더(절대경로)
 
 @app.get("/", response_class=HTMLResponse)
-async def index(request: Request):
+def index(request: Request):
     return templates.TemplateResponse("index.html", {"request": request})
 
 @app.post("/summarize", response_class=HTMLResponse)
@@ -28,6 +28,8 @@ async def summarize(request: Request, pdf: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="PDF에서 텍스트를 추출하지 못했어요.")
 
     clipped_text, truncated = clip_text(full_text, MAX_CHARS)
+    if truncated:
+        raise HTTPException(status_code=413, detail="글자가 너무 많아요.")
     doc = await summarize_structured(clipped_text)
     summary_ui = build_nested_for_ui(doc)
 
@@ -36,7 +38,6 @@ async def summarize(request: Request, pdf: UploadFile = File(...)):
         {
             "request": request,
             "summary_ui": summary_ui,
-            "truncated": truncated,
             "char_count": len(full_text),
             "used_chars": len(clipped_text),
         },
