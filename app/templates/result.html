@@ -3,10 +3,37 @@
 <head> <!-- 화면에 직접 보이지 않는 메타/설정 정보를 담는 영역 -->
   <meta charset="utf-8" /> <!-- 문자 인코딩을 UTF-8로 설정(한글 깨짐 방지) -->
   <title>요약 결과</title> <!-- 브라우저 탭/창 제목에 표시될 텍스트 -->
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; background: #f6f7fb; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 24px; }
+    .summary-card {
+      background: #fff;
+      border: 1px solid rgba(0,0,0,.08);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 10px 24px rgba(0,0,0,.06);
+    }
+    .summary-card h2 { margin: 0 0 12px; font-size: 18px; }
+    .summary-body { line-height: 1.65; font-size: 15px; color: #111827; }
+
+    .summary-body ul { margin: 10px 0 10px 20px; padding: 0; }
+    .summary-body li { margin: 6px 0; }
+    .summary-body strong { font-weight: 700; }
+
+    .summary-body .para { margin: 8px 0; color: #374151; }
+    .summary-body .spacer { height: 10px; }
+  </style>
 </head> <!-- head 영역 끝 -->
 <body> <!-- 브라우저 화면에 실제로 렌더링되는 내용 영역 -->
-  <h1>요약 결과</h1> <!-- 페이지의 대표 제목(큰 글씨) -->
-  <pre style="white-space: pre-wrap;">{{ summary }}</pre> <!-- 요약 텍스트를 줄바꿈 유지한 채로 출력(Jinja2 변수 삽입) -->
-  <a href="/">다시 업로드</a> <!-- 루트(/)로 이동하는 링크(업로드 페이지로 돌아감) -->
+  <div class = "wrap">
+    <h1>요약 결과</h1> <!-- 페이지의 대표 제목(큰 글씨) -->
+    <div class="summary-card">
+      <h2>요약</h2>
+      <div class="summary-body">
+        {{ summary_html | safe }}
+      </div>
+    </div>
+    <a href="/">다시 업로드</a> <!-- 루트(/)로 이동하는 링크(업로드 페이지로 돌아감) -->
+  </div>
 </body> <!-- body 영역 끝 -->
 </html> <!-- HTML 문서 끝 -->
