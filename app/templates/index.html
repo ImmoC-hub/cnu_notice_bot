@@ -1,17 +1,44 @@
-<!doctype html> <!-- HTML5 문서임을 브라우저에 알림 -->
-<html lang="ko"> <!-- 문서의 시작, 주 언어를 한국어로 설정 -->
-<head> <!-- 문서의 메타데이터 영역 시작 -->
-  <meta charset="utf-8" /> <!-- 문자 인코딩을 UTF-8로 설정 -->
-  <title>PDF Bullet 요약</title> <!-- 브라우저 탭에 표시될 제목 -->
-</head> <!-- head 영역 끝 -->
-<body> <!-- 실제 화면에 보이는 내용 영역 시작 -->
-  <h1>PDF Bullet 요약</h1> <!-- 페이지의 가장 큰 제목 -->
-  <form action="/summarize" method="post" enctype="multipart/form-data">
-    <!-- 파일을 서버(/summarize)로 POST 방식으로 전송하는 폼 -->
-    <input type="file" name="pdf" accept="application/pdf" required>
-    <!-- PDF 파일만 선택 가능하고, 반드시 파일을 선택해야 함 -->
-    <button type="submit">요약하기</button>
-    <!-- 폼을 제출하는 버튼 -->
-  </form> <!-- 폼 영역 끝 -->
-</body> <!-- body 영역 끝 -->
-</html> <!-- HTML 문서 끝 -->
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PDF Bullet 요약</title>
+  <style>
+    body { font-family: system-ui, -apple-system, "Noto Sans KR", sans-serif; margin:0; background:#f6f7fb; }
+    .wrap { max-width: 720px; margin: 48px auto; padding: 0 16px; }
+    .card { background:#fff; border:1px solid #e5e7eb; border-radius: 12px; padding: 20px; }
+    h1 { margin: 0 0 8px; font-size: 24px; }
+    p { margin: 0 0 16px; color:#4b5563; line-height: 1.6; }
+    .field { margin: 14px 0; }
+    input[type="file"] { width: 100%; }
+    .actions { margin-top: 16px; }
+    button { border:0; background:#111827; color:#fff; padding: 10px 14px; border-radius: 10px; cursor:pointer; }
+    .hint { margin-top: 10px; color:#6b7280; font-size: 13px; }
+    .alert { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background:#fee2e2; border:1px solid #fecaca; color:#7f1d1d; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <h1>PDF Bullet 요약</h1>
+      <p>PDF를 업로드하면 핵심만 bullet로 요약해드립니다.</p>
+
+      <form action="/summarize" method="post" enctype="multipart/form-data">
+        <div class="field">
+          <input name="pdf" type="file" accept="application/pdf" required />
+          <div class="hint">PDF 파일만 업로드 가능합니다.</div>
+        </div>
+
+        <div class="actions">
+          <button type="submit">요약하기</button>
+        </div>
+
+        {% if error %}
+          <div class="alert">{{ error }}</div>
+        {% endif %}
+      </form>
+    </section>
+  </main>
+</body>
+</html>
