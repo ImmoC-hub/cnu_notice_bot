@@ -1,5 +1,5 @@
 from fastapi import FastAPI 
-from web import summary_page
+from presentation import summary_page
 
 app = FastAPI()
 
