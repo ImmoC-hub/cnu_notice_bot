@@ -1,9 +1,9 @@
 from fastapi import FastAPI 
-from presentation import summary_page
+from app.presentation import router
 
 app = FastAPI()
 
-app.include_router(summary_page)
+app.include_router(router)
 
 if __name__ == "__main__":
     import uvicorn

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request, HTTPException  # FastAPI
 from fastapi.responses import HTMLResponse  # HTML 응답
 from fastapi.templating import Jinja2Templates  # 템플릿
-from service import summary_page as service
+from app.service import summarize as service
 
 from app.config import TEMPLATES_DIR, MAX_CHARS  # 설정
 
