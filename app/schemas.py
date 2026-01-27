@@ -1,12 +1,6 @@
-from pydantic import BaseModel, Field  # 스키마 정의
+from pydantic import BaseModel # 스키마 정의
 
-class Bullet(BaseModel):  # 불릿 하나
-    level: int = Field(ge=0, le=3)  # 0=최상위, 1~3=하위
-    text: str  # 내용
-
-class Section(BaseModel):  # 섹션(큰 주제)
-    title: str  # 제목
-    bullets: list[Bullet]  # 불릿 목록
-
-class SummaryDoc(BaseModel):  # 전체 요약 문서
-    sections: list[Section]  # 섹션들
+class Summary_page (BaseModel):
+    title : str
+    period : str
+    description : str

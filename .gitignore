@@ -1,11 +1,4 @@
 __pycache__/
-*.py[cod]
-.venv/
-venv/
 .env
-.env.*
-.vscode/
-.idea/
-*.log
 local.env
 practice.py
