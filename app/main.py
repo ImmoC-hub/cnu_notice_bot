@@ -1,6 +1,6 @@
-from fastapi import FastAPI 
-from app.web.router import router
+from fastapi import FastAPI  # web framework entrypoint
+from app.web.router import router  # app routes
 
-app = FastAPI()
+app = FastAPI()  # create FastAPI app
 
-app.include_router(router)
+app.include_router(router)  # register routes

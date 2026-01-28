@@ -1,22 +1,33 @@
-from fastapi import APIRouter, Request, HTTPException, Form  # FastAPI
-from fastapi.responses import HTMLResponse  # HTML 응답
-from fastapi.templating import Jinja2Templates  # 템플릿
-from app.service import crwaler_service
-from app.config import TEMPLATES_DIR  # 설정
+from fastapi import APIRouter, Request, Form  # FastAPI primitives
+from fastapi.responses import HTMLResponse  # HTML response
+from fastapi.templating import Jinja2Templates  # template engine
+from app.service import crwal_service  # crawl service
+from app.config import TEMPLATES_DIR  # template path
 
-router = APIRouter()  # 앱 생성
-templates = Jinja2Templates(directory=str(TEMPLATES_DIR))  # 템플릿 폴더(절대경로)
+router = APIRouter()  # router instance
+templates = Jinja2Templates(directory=str(TEMPLATES_DIR))  # template loader
 
-@router.get("/") # URL 받는 페이지.
-def show_form(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request})
 
-@router.post("/", response_class=HTMLResponse)
-async def parse_url(url :str = Form(...), request: Request=...):
-    if not url:
-        raise templates.TemplateResponse("index.html",{"request":request,"error":"URL이 비었습니다."})
-    try:
-        parsed_text = crwaler_service.crawl(url)
-        return templates.TemplateResponse("index.html",{"request":request,"parsed_text":parsed_text})
-    except Exception:
-        raise templates.TemplateResponse("index.html",{"request":request,"error":"페이지를 불러올 수 없습니다. URL을 확인해 주세요."})
+@router.get("/")  # GET home
+def show_form(request: Request):  # render form
+    return templates.TemplateResponse("index.html", {"request": request})  # render page
+
+
+@router.post("/", response_class=HTMLResponse)  # POST submit
+async def parse_url(url: str = Form(...), request: Request = ...):  # parse URL
+    if not url:  # validate URL
+        return templates.TemplateResponse(  # return error page
+            "index.html",
+            {"request": request, "error": "URL이 비어 있습니다."},
+        )
+    try:  # parse content
+        parsed_html = crwal_service.crawl(url)  # crawl + extract
+        return templates.TemplateResponse(  # return result
+            "index.html",
+            {"request": request, "parsed_html": parsed_html},
+        )
+    except Exception:  # catch fetch/parse error
+        return templates.TemplateResponse(  # return error page
+            "index.html",
+            {"request": request, "error": "페이지를 불러올 수 없습니다. URL을 확인해주세요."},
+        )

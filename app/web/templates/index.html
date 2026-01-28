@@ -6,6 +6,7 @@
   <title>URL 파싱 결과</title>
 
   <style>
+    /* Theme tokens */
     :root {
       --blue: #1e88e5;
       --bg: #f6f7fb;
@@ -18,7 +19,7 @@
       --radius: 14px;
     }
 
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; } /* consistent box model */
     body {
       margin: 0;
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
@@ -29,7 +30,7 @@
       flex-direction: column;
     }
 
-    /* 상단 푸른 바 */
+    /* Top bar */
     .topbar {
       height: 56px;
       background: var(--blue);
@@ -45,7 +46,7 @@
       opacity: 0.95;
     }
 
-    /* 중앙 컨텐츠 */
+    /* Main layout */
     .main {
       flex: 1;
       display: flex;
@@ -54,6 +55,7 @@
       padding: 26px 16px;
     }
 
+    /* Card container */
     .card {
       width: min(920px, 100%);
       background: var(--card);
@@ -63,6 +65,7 @@
       padding: 22px;
     }
 
+    /* Heading and description */
     .headline {
       margin: 0 0 6px 0;
       font-size: 20px;
@@ -75,6 +78,7 @@
       line-height: 1.5;
     }
 
+    /* Form row */
     .row {
       display: flex;
       gap: 10px;
@@ -82,6 +86,7 @@
       flex-wrap: wrap;
     }
 
+    /* URL input */
     input[type="url"] {
       flex: 1 1 420px;
       height: 44px;
@@ -97,6 +102,7 @@
       box-shadow: 0 0 0 4px rgba(30,136,229,0.12);
     }
 
+    /* Primary buttons */
     button {
       height: 44px;
       padding: 0 16px;
@@ -111,12 +117,14 @@
     button:hover { filter: brightness(0.98); }
     button:active { transform: translateY(1px); }
 
+    /* Section divider */
     .divider {
       height: 1px;
       background: var(--border);
       margin: 18px 0;
     }
 
+    /* Error banner */
     .error {
       margin: 10px 0 14px;
       padding: 10px 12px;
@@ -127,6 +135,7 @@
       font-size: 13.5px;
     }
 
+    /* Legacy textarea result style */
     .textbox {
       width: 100%;
       min-height: 360px;
@@ -142,13 +151,53 @@
       white-space: pre-wrap;
     }
 
+    /* Parsed HTML content wrapper */
+    .content {
+      width: 100%;
+      min-height: 360px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--text);
+      background: #fcfcfd;
+      overflow-x: auto;
+    }
+    /* Make images responsive */
+    .content img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+      margin: 10px 0;
+    }
+    /* Link styling */
+    .content a {
+      color: #1d4ed8;
+      text-decoration: underline;
+    }
+    /* Table styling */
+    .content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13.5px;
+    }
+    .content th,
+    .content td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+
+    /* Helper hint text */
     .hint {
       margin-top: 10px;
       color: var(--muted);
       font-size: 12.5px;
     }
 
-    /* 하단 어두운 검회색 바 */
+    /* Footer */
     .footer {
       height: 56px;
       background: var(--footer);
@@ -160,6 +209,7 @@
       padding: 0 16px;
     }
 
+    /* Mobile tweaks */
     @media (max-width: 520px) {
       .headline { font-size: 18px; }
       .card { padding: 18px; }
@@ -169,17 +219,19 @@
 </head>
 
 <body>
+  <!-- Top navigation bar -->
   <header class="topbar">
     <div class="title">웹사이트 URL 파싱</div>
   </header>
 
+  <!-- Main page content -->
   <main class="main">
     <section class="card">
 
-      <!-- 1) request만 들어오면: URL 입력 폼 표시 -->
-      {% if not parsed_text %}
-        <h1 class="headline"> URL을 입력하세요 </h1>
-        <p class="sub"> 중앙 입력칸에 웹사이트 URL을 넣고 “파싱하기”를 누르세요. </p>
+      <!-- 1) Show input form -->
+      {% if not parsed_html %}
+        <h1 class="headline">URL을 입력하세요</h1>
+        <p class="sub">아래 입력창에 웹사이트 URL을 넣고 파싱 결과를 확인하세요.</p>
         <form method="post" action="/">
           <div class="row">
             <input
@@ -195,8 +247,8 @@
         </form>
 
       {% else %}
-      <!-- 2) text가 들어오면: 큰 박스에 parsed_text 표시 -->
-        <textarea class="textbox" readonly>{{ parsed_text }}</textarea>
+      <!-- 2) Render parsed HTML -->
+        <div class="content">{{ parsed_html | safe }}</div>
 
         <div class="divider"></div>
 
@@ -206,6 +258,7 @@
 
       {% endif %}
 
+      <!-- Error message -->
       {% if error %}
         <div class="error">{{error}}</div>
       {% endif %}
@@ -213,8 +266,9 @@
     </section>
   </main>
 
+  <!-- Footer -->
   <footer class="footer">
-    © {{ (now().year if now is defined else "2026") }} · Simple Parser UI
+    © {{ (now().year if now is defined else "2026") }} Simple Parser UI
   </footer>
 </body>
 </html>

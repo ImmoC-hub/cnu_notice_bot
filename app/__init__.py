@@ -1,1 +1,1 @@
- 
+"""App package."""  # package marker
