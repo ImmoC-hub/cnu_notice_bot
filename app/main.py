@@ -1,5 +1,5 @@
 from fastapi import FastAPI 
-from app.presentation import router
+from app.web import router
 
 app = FastAPI()
 
