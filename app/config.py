@@ -1,6 +1,5 @@
 from pathlib import Path  # path utilities
-from dotenv import load_dotenv  # load .env config
-import os  # env access
+
 
 BASE_DIR = Path(__file__).resolve().parent  # current dir
 PROJECT_DIR = BASE_DIR.parent  # project root
