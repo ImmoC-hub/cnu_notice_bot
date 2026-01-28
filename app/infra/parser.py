@@ -7,6 +7,7 @@ REMOVE_SELECTORS = [
     ".menu", ".gnb", ".lnb", ".sidebar",
     ".breadcrumb", ".path", ".pagination",
     ".search", ".share", ".sns",
+    ".b-pager-box", ".b-btn01", ".btn-wrap"
 ]
 
 MAIN_SELECTORS = [
@@ -18,9 +19,13 @@ MAIN_SELECTORS = [
     ".content", ".contents",
 ]
 
+# 문단/리스트/제목 위주로 텍스트 구성
+BLOCK_TAGS = ["p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th"]
+FALLBACK_TAGS = ["div", "section", "article", "td"]
+
 def clean_text(text: str) -> str:
-    text = re.sub(r"[ \t]+", " ", text)      # 연속 공백 축약
-    text = re.sub(r"\n{3,}", "\n\n", text)   # 과도한 줄바꿈 축약
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
 def extract_text(html: str, base_url: str) -> str:
@@ -30,41 +35,51 @@ def extract_text(html: str, base_url: str) -> str:
     for tag in soup(["script", "style", "noscript"]):
         tag.decompose()
 
-    # 2) 공통 잡음 영역 제거
+    # 2) 공통 제거 영역
     for sel in REMOVE_SELECTORS:
         for tag in soup.select(sel):
             tag.decompose()
 
-    # 3) 본문 영역 찾기: "처음으로 유의미한 텍스트가 있는 선택자"의 모든 노드 채택
-    mains: list = []
+    # 3) 본문 영역 찾기
+    mains = []
     for sel in MAIN_SELECTORS:
-        found = soup.select(sel)  # ✅ 여러 개 가져오기
-        found = [x for x in found if x.get_text(strip=True)]  # 빈 것 제거
+        found = soup.select(sel)
+        found = [x for x in found if x.get_text(strip=True)]
         if found:
             mains = found
             break
 
-    # 4) 그래도 못 찾으면 fallback (전체에서 큰 블록 몇 개)
+    # 4) fallback
     if not mains:
         candidates = soup.select("article, main, section, div, td")
-        # 텍스트 길이 기준 상위 3개 정도만 합침 (너무 길어지는 것 방지)
         candidates = [c for c in candidates if c.get_text(strip=True)]
         candidates.sort(key=lambda x: len(x.get_text(" ", strip=True)), reverse=True)
         mains = candidates[:3] if candidates else [soup]
 
-    # 5) 링크 처리: 여러 main 노드 각각에 대해 적용
+    # 5) 링크 처리
     for node in mains:
         for a in node.select("a[href]"):
             href = urljoin(base_url, a.get("href", ""))
             anchor = a.get_text(" ", strip=True)
             a.replace_with(f"{anchor} ({href})" if anchor else href)
 
-    # 6) 텍스트 합치기: 노드 사이를 빈 줄로 구분
-    parts: list[str] = []
+    # 6) 문단 단위 추출
+    parts = []
     for node in mains:
-        t = node.get_text("\n", strip=True)
-        if t:
-            parts.append(t)
+        blocks = node.find_all(BLOCK_TAGS)
+        if not blocks:
+            blocks = node.find_all(FALLBACK_TAGS)
 
-    text = "\n\n".join(parts)
+        for b in blocks:
+            t = b.get_text(" ", strip=True)
+            if t:
+                parts.append(t)
+
+    # 7) 연속 중복 제거
+    deduped = []
+    for p in parts:
+        if not deduped or p != deduped[-1]:
+            deduped.append(p)
+
+    text = "\n\n".join(deduped) if deduped else soup.get_text(" ", strip=True)
     return clean_text(text)

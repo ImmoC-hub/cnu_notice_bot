@@ -117,6 +117,16 @@
       margin: 18px 0;
     }
 
+    .error {
+      margin: 10px 0 14px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #fee2e2;
+      border: 1px solid #fecaca;
+      color: #b91c1c;
+      font-size: 13.5px;
+    }
+
     .textbox {
       width: 100%;
       min-height: 360px;
@@ -165,25 +175,12 @@
 
   <main class="main">
     <section class="card">
-      <h1 class="headline">
-        {% if text %}
-          파싱된 텍스트
-        {% else %}
-          URL을 입력하세요
-        {% endif %}
-      </h1>
-
-      <p class="sub">
-        {% if text %}
-          아래 박스에서 파싱 결과를 확인할 수 있습니다.
-        {% else %}
-          중앙 입력칸에 웹사이트 URL을 넣고 “파싱하기”를 누르세요.
-        {% endif %}
-      </p>
 
       <!-- 1) request만 들어오면: URL 입력 폼 표시 -->
-      {% if not text %}
-        <form method="post" action="/summary_page">
+      {% if not parsed_text %}
+        <h1 class="headline"> URL을 입력하세요 </h1>
+        <p class="sub"> 중앙 입력칸에 웹사이트 URL을 넣고 “파싱하기”를 누르세요. </p>
+        <form method="post" action="/">
           <div class="row">
             <input
               type="url"
@@ -196,9 +193,10 @@
           </div>
           <div class="hint">예: https://news.ycombinator.com / https://example.com</div>
         </form>
+
       {% else %}
       <!-- 2) text가 들어오면: 큰 박스에 parsed_text 표시 -->
-        <textarea class="textbox" readonly>{{ text }}</textarea>
+        <textarea class="textbox" readonly>{{ parsed_text }}</textarea>
 
         <div class="divider"></div>
 
@@ -206,8 +204,12 @@
           <button type="submit">다른 URL 파싱하기</button>
         </form>
 
-        <div class="hint">텍스트가 길면 스크롤하거나 박스 아래를 드래그해 높이를 조절할 수 있습니다.</div>
       {% endif %}
+
+      {% if error %}
+        <div class="error">{{error}}</div>
+      {% endif %}
+
     </section>
   </main>
 
