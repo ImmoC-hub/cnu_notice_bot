@@ -2,6 +2,7 @@ from fastapi import APIRouter, Request, Form  # FastAPI primitives
 from fastapi.responses import HTMLResponse  # HTML response
 from fastapi.templating import Jinja2Templates  # template engine
 from app.service import crwal_service  # crawl service
+from app.service import summarize_service # summarize_service
 from app.config import TEMPLATES_DIR  # template path
 
 router = APIRouter()  # router instance
@@ -13,8 +14,8 @@ def show_form(request: Request):  # render form
     return templates.TemplateResponse("index.html", {"request": request})  # render page
 
 
-@router.post("/", response_class=HTMLResponse)  # POST submit
-async def parse_url(url: str = Form(...), request: Request = ...):  # parse URL
+@router.post("/crawl", response_class=HTMLResponse)  # POST submit
+async def crawl_url(url: str = Form(...), request: Request = ...):  # parse URL
     if not url:  # validate URL
         return templates.TemplateResponse(  # return error page
             "index.html",
@@ -31,3 +32,8 @@ async def parse_url(url: str = Form(...), request: Request = ...):  # parse URL
             "index.html",
             {"request": request, "error": "페이지를 불러올 수 없습니다. URL을 확인해주세요."},
         )
+
+@router.post("/summary", response_class=HTMLResponse)
+async def summary(url:str = Form(...), parsed_text:str = Form(...), request: Request = ...):
+    summary = await summarize_service.summarize(parsed_text, url)
+    return templates.TemplateResponse("index.html",{"request":request, "summary" : summary})

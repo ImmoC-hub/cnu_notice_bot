@@ -228,11 +228,43 @@
   <main class="main">
     <section class="card">
 
-      <!-- 1) Show input form -->
-      {% if not parsed_html %}
+      
+      {% if parsed_html %}
+
+      <!-- 2) Render parsed HTML -->
+        <div class="content">{{ parsed_html | safe }}</div>
+
+        <div class="divider"></div>
+
+        <form method="get" action="/">
+          <button type="submit">다른 URL 파싱하기</button>
+        </form>
+
+        <form method="post" action="/summarize">
+            <input
+              type="str"
+              name="parsed_text"
+              value="{{ parsed_html | e }}"
+            />
+          <button type="submit">AI로 요약하기</button>
+        </form>
+
+      {% if summary %}
+
+      <!-- 3) Render summary -->
+        <div class="content"> {{ summary | safe }} </div>
+
+        <div class="divider"></div>
+
+        <form method="get" action="/">
+          <button type="submit">다른 URL 파싱하기</button>
+        </form>
+
+        <!-- 3) Show input form -->
+      {% else %}
         <h1 class="headline">URL을 입력하세요</h1>
         <p class="sub">아래 입력창에 웹사이트 URL을 넣고 파싱 결과를 확인하세요.</p>
-        <form method="post" action="/">
+        <form method="post" action="/crawl">
           <div class="row">
             <input
               type="url"
@@ -246,15 +278,6 @@
           <div class="hint">예: https://news.ycombinator.com / https://example.com</div>
         </form>
 
-      {% else %}
-      <!-- 2) Render parsed HTML -->
-        <div class="content">{{ parsed_html | safe }}</div>
-
-        <div class="divider"></div>
-
-        <form method="get" action="/">
-          <button type="submit">다른 URL 파싱하기</button>
-        </form>
 
       {% endif %}
 
