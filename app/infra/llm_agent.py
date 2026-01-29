@@ -12,6 +12,8 @@ async def llm_summarize(text:str):
 
     prompt = make_prompts(text)
     
-    result = structured_llm.ainvoke(prompt)
+    result = await structured_llm.ainvoke(prompt)
 
-    return await SummaryPage.model_validate(result)
+    if isinstance(result, SummaryPage):
+        return result
+    return SummaryPage.model_validate(result)

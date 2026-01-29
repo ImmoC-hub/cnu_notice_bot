@@ -5,4 +5,3 @@ class SummaryPage(BaseModel):
     date : str = "20xx.xx.xx"
     description : str = "(example)"
     deadline : str|None = None
-    url : str = "sample"

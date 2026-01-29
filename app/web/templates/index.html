@@ -197,6 +197,13 @@
       font-size: 12.5px;
     }
 
+    .actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
     /* Footer */
     .footer {
       height: 56px;
@@ -228,39 +235,48 @@
   <main class="main">
     <section class="card">
 
-      
-      {% if parsed_html %}
+      {% if summary %}
+        <!-- Render summary -->
+        <div class="content">
+          <h3>{{summary.title}}</h3>
+          <h4>{{summary.date}}</h4>
+          <p>{{summary.description}}</p>
+          {% if summary.deadline%}
+          <p>{{summary.deadline}}</p>
+          {% endif %}
+          <a href="{{url}}"> 원문 보러가기 </a> 
+        </div>
 
-      <!-- 2) Render parsed HTML -->
+        <div class="divider"></div>
+
+        <form method="get" action="/">
+          <button type="submit">다른 URL 파싱하기</button>
+        </form>
+      {% elif parsed_html %}
+        <!-- 2) Render parsed HTML -->
         <div class="content">{{ parsed_html | safe }}</div>
 
         <div class="divider"></div>
 
-        <form method="get" action="/">
+        <div class="actions">
+          <form method="get" action="/">
           <button type="submit">다른 URL 파싱하기</button>
         </form>
 
-        <form method="post" action="/summarize">
+          <form method="post" action="/summary">
             <input
-              type="str"
+              type="hidden"
+              name="url"
+              value="{{ url | e }}"
+            />
+            <input
+              type="hidden"
               name="parsed_text"
               value="{{ parsed_html | e }}"
             />
-          <button type="submit">AI로 요약하기</button>
-        </form>
-
-      {% if summary %}
-
-      <!-- 3) Render summary -->
-        <div class="content"> {{ summary | safe }} </div>
-
-        <div class="divider"></div>
-
-        <form method="get" action="/">
-          <button type="submit">다른 URL 파싱하기</button>
-        </form>
-
-        <!-- 3) Show input form -->
+            <button type="submit">AI로 요약하기</button>
+          </form>
+        </div>
       {% else %}
         <h1 class="headline">URL을 입력하세요</h1>
         <p class="sub">아래 입력창에 웹사이트 URL을 넣고 파싱 결과를 확인하세요.</p>
@@ -277,8 +293,6 @@
           </div>
           <div class="hint">예: https://news.ycombinator.com / https://example.com</div>
         </form>
-
-
       {% endif %}
 
       <!-- Error message -->
