@@ -71,11 +71,13 @@ def _extract_main_nodes(soup: BeautifulSoup) -> list:  # find main content nodes
         if found:  # first match wins
             mains = found  # store matches
             break  # stop searching
+    '''
     if not mains:  # fallback if nothing found
         candidates = soup.select("article, main, section, div, td")  # broad candidates
         candidates = [c for c in candidates if c.get_text(strip=True)]  # non-empty only
         candidates.sort(key=lambda x: len(x.get_text(" ", strip=True)), reverse=True)  # longest first
         mains = candidates[:3] if candidates else [soup]  # choose top or full doc
+    '''
     return mains  # return chosen nodes
 
 

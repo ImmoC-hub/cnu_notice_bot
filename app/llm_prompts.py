@@ -9,7 +9,7 @@ SM = (
     '  "description": string,\n'
     '  "deadline"?: string\n'
     "}\n"
-    "- title/date/description은 가능한 한 문서에서 근거를 찾고, 근거가 없으면 빈 문자열(\"\"\")로 두세요(추정 금지).\n"
+    "- title/date/description은 가능한 한 문서에서 근거를 찾고, 근거가 없으면 빈 문자열(''친)로 두세요(추정 금지).\n"
     "- deadline은 문서에 '명시된 마감'이 있을 때만 포함하고, 없으면 키를 생략하세요.\n"
     "- date 형식: YYYY.MM.DD (예: 2026.01.01)\n"
     "- deadline 형식: YYYY.MM.DD HH시 (예: 2026.02.01 19시)\n"

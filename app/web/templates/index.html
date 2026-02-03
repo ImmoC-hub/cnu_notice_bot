@@ -252,6 +252,7 @@
         <form method="get" action="/">
           <button type="submit">다른 URL 파싱하기</button>
         </form>
+        
       {% elif parsed_html %}
         <!-- 2) Render parsed HTML -->
         <div class="content">{{ parsed_html | safe }}</div>

@@ -4,7 +4,7 @@ import requests  # HTTP client
 def fetch_html(url: str) -> str:  # fetch HTML from URL
     headers = {  # request headers
         "User-Agent": (  # browser-like UA
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
             "AppleWebKit/537.36 (KHTML, like Gecko) "
             "Chrome/120.0.0.0 Safari/537.36"
         ),

@@ -34,7 +34,7 @@ async def crawl_url(url: str = Form(...), request: Request = ...):  # parse URL
         )
 
 @router.post("/summary", response_class=HTMLResponse)
-async def summary(url:str = Form(...), parsed_text:str = Form(...), request: Request = ...):
-    summary = await summarize_service.summarize(parsed_text)
+async def summary(url:str = Form(...), parsed_html:str = Form(...), request: Request = ...):
+    summary = await summarize_service.summarize(parsed_html)
     return templates.TemplateResponse("index.html",
                                       {"request":request, "summary" : summary, "url" : url})
