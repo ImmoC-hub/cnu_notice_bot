@@ -1,3 +1,11 @@
+<<<<<<< HEAD
 .venv
 .env
 __pycache__
+=======
+__pycache__/
+.env
+local.env
+practice.py
+.reference
+>>>>>>> 97eb28c88149fcc3e2c1986f20d3d0188cfdd7b5
