@@ -11,7 +11,7 @@ def init_db(db_path: str):  # 정의된 ORM 모델들을 실제 DB에 테이블�
 
     global SessionLocal
 
-    engine = create_engine(f"sqlite:///{settings_com.db_path}", echo=False)  # sqlite 파일 DB로 연결하는 엔진 생성(로그 출력 끔)
+    engine = create_engine(f"sqlite:///{settings_com.db_path}", echo=True)  # sqlite 파일 DB로 연결하는 엔진 생성(로그 출력 킴.)
 
     SessionLocal = sessionmaker(  # 세션 생성기(=SessionLocal() 호출 시 세션 인스턴스 생성)
         bind=engine,  # 이 세션이 사용할 엔진 지정
@@ -78,7 +78,7 @@ def dismiss_scrap(notice:Notice):
     with SessionLocal() as db:
         db.execute(                              # SQLAlchemy Core/ORM 혼합 스타일: DELETE 문을 실행
                 delete(Notice).where(                # Notice 테이블에서 조건에 맞는 행 삭제
-                    Notice.url.in_(to_remove_urls)   # url이 삭제 대상 URL 집합에 포함되는 행만 삭제 (SQL의 IN (...) )
+                    Notice.url.in_(notice.url)   # url이 삭제 대상 URL 집합에 포함되는 행만 삭제 (SQL의 IN (...) )
                 )
             )
         db.commit()
@@ -86,6 +86,7 @@ def dismiss_scrap(notice:Notice):
 
 # DB 초기화
 def reset_db():
+
     with SessionLocal() as db:
         db.execute(delete(Notice))
         db.execute(delete(ImportantNotice))
