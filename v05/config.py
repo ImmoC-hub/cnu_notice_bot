@@ -1,0 +1,41 @@
+import os
+from dataclasses import dataclass
+from dotenv import load_dotenv
+
+load_dotenv()
+
+@dataclass(frozen=True)
+class Settings:
+    discord_token: str
+    db_path: str
+    base_url: str
+    request_headers : str
+
+
+def load_settings(url:str) -> Settings:
+    token = os.getenv("DISCORD_BOT_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("DISCORD_BOT_TOKEN이 설정되어 있지 않습니다. .env를 확인하세요.")
+
+    db_path = os.getenv("DB_PATH", "").strip()
+
+    base_url = os.getenv(url,"").strip
+
+    request_headers = {  # request headers
+        "User-Agent": (  # browser-like UA
+             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/120.0.0.0 Safari/537.36"
+        ),
+        "Accept-Language": "ko-KR,ko;q=0.9",  # preferred language
+    }
+
+    return Settings(
+        discord_token=token,
+        db_path=db_path,
+        base_url=base_url,
+        request_headers = request_headers
+    )
+
+
+settings_com = load_settings("CNU_COMPUTER_NOTICE")
