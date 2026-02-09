@@ -64,8 +64,14 @@ def get_list() -> list[Notice]:
         return db.scalars(select(Notice)).all()
 
 
+# 스크랩 여부 확인
+def is_scrap(notice:Notice|ImportantNotice)->bool:
+    with SessionLocal() as db:
+        return db.get(ImportantNotice, notice.url)
+
+
 # 스크랩하기
-def register_scrap(notice:Notice, content:str):
+def make_scrap(notice:Notice, content:str):
     with SessionLocal() as db:
         db.add(
             ImportantNotice(
@@ -79,10 +85,10 @@ def register_scrap(notice:Notice, content:str):
 
 
 # 스크랩 풀기
-def dismiss_scrap(notice:Notice):
+def dismiss_scrap(notice:ImportantNotice):
     with SessionLocal() as db:
         db.execute(                              # SQLAlchemy Core/ORM 혼합 스타일: DELETE 문을 실행
-                delete(Notice).where(                # Notice 테이블에서 조건에 맞는 행 삭제
+                delete(ImportantNotice).where(                # Notice 테이블에서 조건에 맞는 행 삭제
                     Notice.url.in_(notice.url)   # url이 삭제 대상 URL 집합에 포함되는 행만 삭제 (SQL의 IN (...) )
                 )
             )
