@@ -1,17 +1,17 @@
 from v05.models import Base, Notice, ImportantNotice
 
-from v05.config import settings_com
+from v05.config import Settings
 
 from sqlalchemy import create_engine  # DB 엔진(연결/실행의 핵심 객체) 생성 함수
 from sqlalchemy.orm import sessionmaker  # DB 세션(Session) 생성기(factory) 만들기
 from sqlalchemy import select, delete, add
 
 # 테이블 없을 시 생성
-def init_db(db_path: str):  # 정의된 ORM 모델들을 실제 DB에 테이블로 생성(없으면 생성)
+def init_db(settings: Settings):  # 정의된 ORM 모델들을 실제 DB에 테이블로 생성(없으면 생성)
 
     global SessionLocal
 
-    engine = create_engine(f"sqlite:///{settings_com.db_path}", echo=True)  # sqlite 파일 DB로 연결하는 엔진 생성(로그 출력 킴.)
+    engine = create_engine(f"sqlite:///{settings.db_path}", echo=True)  # sqlite 파일 DB로 연결하는 엔진 생성(로그 출력 킴.)
 
     SessionLocal = sessionmaker(  # 세션 생성기(=SessionLocal() 호출 시 세션 인스턴스 생성)
         bind=engine,  # 이 세션이 사용할 엔진 지정
@@ -23,7 +23,7 @@ def init_db(db_path: str):  # 정의된 ORM 모델들을 실제 DB에 테이블�
 
 
 # 테이블 새로 고침
-def renew_table(current : list[Notice]) -> int:
+def renew_table(current : list[Notice]) -> list[Notice]:
 
     current_by_url = {n.url:n for n in current}     # (딕셔너리 컴프리헨션) URL을 키로 삼아 NoticeItem을 빠르게 찾기 위한 인덱스 생성
     current_urls = set(current_by_url.keys())        # 현재 크롤링된 공지들의 URL만 "집합(set)"으로 뽑음(차집합 계산용)
@@ -50,24 +50,29 @@ def renew_table(current : list[Notice]) -> int:
                     url=item.url,                    # PK(또는 유니크 키)로 쓰는 URL 저장
                     title=item.title,                # 공지 제목 저장
                     date=item.date,              # 공지 날짜 저장(YYYY-MM-DD 같은 ISO 문자열을 기대)
-                    content=item.content                     # 본문은 아직 안 긁었거나 필요 없어서 None(추후 업데이트 가능)
                 )
             )
 
         db.commit()                                  # 지금까지의 DELETE/INSERT 변경사항을 DB에 확정 반영(트랜잭션 커밋)
 
-    return len(to_add_urls)
+    return to_add_urls
+
+
+# 공지 목록 확인
+def get_list() -> list[Notice]:
+    with SessionLocal() as db:
+        return db.scalars(select(Notice)).all()
 
 
 # 스크랩하기
-def register_scrap(notice:Notice):
+def register_scrap(notice:Notice, content:str):
     with SessionLocal() as db:
         db.add(
             ImportantNotice(
                 url=notice.url,
                 title=notice.title,
                 date=notice.date,
-                content=notice.content
+                content=content
             )
         )
         db.commit()
@@ -83,6 +88,11 @@ def dismiss_scrap(notice:Notice):
             )
         db.commit()
 
+# 스크랩 전체 조회
+def get_allscrap()->list[ImportantNotice]:
+    with SessionLocal() as db:
+        return db.scalars(select(ImportantNotice)).all()
+
 
 # DB 초기화
 def reset_db():
@@ -91,3 +101,4 @@ def reset_db():
         db.execute(delete(Notice))
         db.execute(delete(ImportantNotice))
         db.commit()    
+
