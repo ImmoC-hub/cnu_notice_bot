@@ -1,14 +1,14 @@
 from v05.models import Notice
-from v05.config import request_headers
+from v05.config import settings_com
 
-from urllib import urljoin
+from urllib.parse import urljoin
 
 import requests
 from bs4 import BeautifulSoup
 
 
 def fetch_html(url:str):
-    response = requests.get(url,headers=request_headers, timeout=15)
+    response = requests.get(url,headers=settings_com.request_headers, timeout=15)
     response.raise_for_status()
     response.encoding = response.apparent_encoding
     return response.text
@@ -18,17 +18,19 @@ def parse_list(list_url:str) -> list[Notice]:
     html = fetch_html(list_url)
     frag = BeautifulSoup(html,"lxml")
 
-    table = frag.select_one("table.board-table")
+    table = frag.select_one("tbody")
 
     items: list[Notice]=[]
-    for tr in table.select("tbody tr"):
-        a = tr.select_one("td.b-td-left a[href]")
+    for tr in table.select("tr"):
 
+        a = tr.select_one("a[href]")
+        d = tr.select_one(".b-date")
         href = a.get("href","")
 
         url = urljoin(list_url,href.replace("amp;",""))
         title = a.get_text(" ",strip=True)
-        date = tr.select_one("b-date").get_text(" ",strip=True)
+        date = d.get_text(" ",strip=True)
+        
 
         items.append(
             Notice(
@@ -38,15 +40,17 @@ def parse_list(list_url:str) -> list[Notice]:
             )
         )
 
+    if items:
+        print("공지 크롤링 성공!")
+
     return items
         
 
-def parse_content(notice:Notice)->str:
-    html = fetch_html(notice.url)
+def parse_content(url:str)->str:
+    html = fetch_html(url)
     frag = BeautifulSoup(html,"lxml")
 
-    content = frag.select_one("fr-view").get_text(" ",strip=True)
-
-    notice.content = content
+    body = frag.select_one(".fr-view")
+    content = body.get_text(" \n",strip=True)
     
     return content

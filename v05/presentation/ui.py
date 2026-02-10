@@ -14,7 +14,7 @@ VIEW_TIMEOUT_SEC = 600
 
 
 
-def truncate_label(s: str, max_len: int=80)->str:
+def truncate_label(s: str, max_len: int=50)->str:
     s = s.strip()
     if len(s) <= max_len:
         return s
@@ -31,9 +31,7 @@ class MainView(discord.ui.View):
     async def load_page1(self, interaction:discord.Interaction, button:discord.ui.Button):
         await interaction.response.defer(thinking=True)
         result = get_new(self.list_url)
-        msg = (
         
-        )
         if not result:
             view = MainView()
             await interaction.followup.send(content="새 공지가 없습니다.",view=view)
@@ -45,17 +43,19 @@ class MainView(discord.ui.View):
             ,view=view
             )
     
-    @discord.ui.button(label="최근 공지",style=discord.Buttonstyle.secondary)
+    @discord.ui.button(label="최근 공지",style=discord.ButtonStyle.secondary)
     async def recent_notice(self, interaction: discord.Interaction,button:discord.ui.Button):
         await interaction.response.defer(thinking=True)
-        items = get_notice().sort(key=lambda x: x.date)
+        items = get_notice()
+        items.sort(key=lambda x: x.date)
         view = NoticeListView(items)
-        await interaction.followup.send(content=f"**최근 공지 목록** (총 {len(view)} 개)",view=view)
+        await interaction.followup.send(content=f"**최근 공지 목록** (총 {len(items)} 개)",view=view)
 
     @discord.ui.button(label="스크랩 목록", style=discord.ButtonStyle.success)
     async def scrapped(self, interaction:discord.Interaction, button:discord.ui.Button):
         await interaction.response.defer(thinking=True)
-        items = get_scrap().sort(key=lambda x:x.date)
+        items = get_scrap()
+        items.sort(key=lambda x:x.date)
         view = NoticeListView(items)
         await interaction.followup.send(content=f"**스크랩(중요 공지) 목록** (총 {len(items)} 개)",view=view)
 
@@ -70,11 +70,17 @@ class MainView(discord.ui.View):
 class NoticeListView(discord.ui.View):
     def __init__(
             self,
-            items:list[Notice]|list[ImportantNotice]
+            items:list[Notice]|list[ImportantNotice] =[]
     ):
         super().__init__(timeout=VIEW_TIMEOUT_SEC)
+
         self.items=items
-        self._render()
+
+        if not self.items:
+            print("DB가 비었습니다.")
+            
+
+
         for item in self.items:
             self.add_item(NoticeButton(item))
         self.add_item(BackToMenuButton())
@@ -86,7 +92,7 @@ class NoticeButton(discord.ui.Button):
             self,
             item:Notice|ImportantNotice
     ):
-        super().__init(
+        super().__init__(
             style=discord.ButtonStyle.primary,
             label=truncate_label(item.title),
         )
@@ -101,9 +107,9 @@ class NoticeButton(discord.ui.Button):
             self.content = self.item.content
 
         message = (
-            f"**공지제목**: {self.item.title}\n"
-            f"**등록일***: {self.item.date}\n"
-            f"**URL**: {self.url}\n\n"
+            f"**공지제목**: {truncate_label(self.item.title)}\n"
+            f"**등록일**: {self.item.date}\n"
+            f"**URL**: {self.item.url}\n\n"
         ) + self.content
 
         view = NoticeContentView(
@@ -111,7 +117,7 @@ class NoticeButton(discord.ui.Button):
             self.content
         )
 
-        await interaction.folloup.send(message, view=view)
+        await interaction.followup.send(message, view=view)
 
 
 
@@ -121,7 +127,7 @@ class BackToMenuButton(discord.ui.Button):
     
     async def callback(self, interaction: discord.Interaction):
         view = MainView()
-        await interaction.response.edit_massage(
+        await interaction.response.edit_message(
             content="📌 **CNU 학사공지 봇 패널** (10분 후 만료)\n원하는 버튼을 눌러주세요.",
             view=view
         )
@@ -151,7 +157,7 @@ class ScrapToggleButton(discord.ui.Button):
             is_scrapped:bool
             ):
         super().__init__(
-            style=discord.ButtonStyle.success if not is_scrapped else discord.ButteonStyle.danger,
+            style=discord.ButtonStyle.success if not is_scrapped else discord.ButtonStyle.danger,
             label="스크랩" if not is_scrapped else "스크랩해제",
         )
         self.item = item
@@ -159,7 +165,20 @@ class ScrapToggleButton(discord.ui.Button):
         self.is_scrapped = is_scrapped
     
     async def callback(self, interaction: discord.Interaction):
-        await interaction.response.defer(thinking=True)
 
-        if self.is_scrapped : dismiss_scrap(self.item)
-        else : make_scrap(self.item, self.content)
+        if self.is_scrapped : 
+            dismiss_scrap(self.item)
+            view = MainView()
+            await interaction.response.edit_message(
+                content="**스크랩 해제되었습니다.**",
+                view=view
+            )
+        else : 
+            make_scrap(self.item, self.content)
+            view = MainView()
+            await interaction.response.edit_message(
+                content="**스크랩되었습니다.**",
+                view=view
+            )
+        
+
