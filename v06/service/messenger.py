@@ -19,14 +19,14 @@ def message(site:Site)->list[str]:
 
     for new_one in new_notices:
 
-        messages.append(
-            (
+        msg = (
                 f"**제목** : {new_one.title}\n"
                 f"**등록일** : {new_one.date}\n"
                 f"**URL** : {new_one.url}\n\n"
-            )
-            + crawler.parse_content(new_one.url,site.content_key)
-        ) 
+        )    
+        msg += crawler.parse_content(new_one.url,site.content_key)
+    
+        messages.append(msg)
 
     return messages
 
