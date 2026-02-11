@@ -1,5 +1,5 @@
 import os
-from config import Setting, Site
+from models import Setting, Site
 from dotenv import load_dotenv
 
 
