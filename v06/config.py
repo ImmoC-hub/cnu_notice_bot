@@ -45,21 +45,21 @@ sites = [
     Site(
         site="CNU_normal",
         url=os.getenv("CNU_NORMAL"),
-        list_key=".date nt",
+        list_key=".date ",
         content_key=".board_viewDetail",
         channel_id=os.getenv("CNU_CHANNEL_ID")
     ),
     Site(
         site="CNU_entp",
         url=os.getenv("CNU_ENTERPRISE"),
-        list_key=".date nt",
+        list_key=".date ",
         content_key=".board_viewDetail",
         channel_id=os.getenv("CNU_CHANNEL_ID")
     ),
     Site(
         site="CNU_edu",
         url=os.getenv("CNU_EDUCATION"),
-        list_key=".date nt",
+        list_key=".date ",
         content_key=".board_viewDetail",
         channel_id=os.getenv("CNU_CHANNEL_ID")
     ),
@@ -67,14 +67,14 @@ sites = [
         site="DORM_imp",
         url=os.getenv("DORM_IMPORTANT"),
         list_key=".date",
-        content_key="",
+        content_key=".board_viewDetail",
         channel_id=os.getenv("DORM_CHANNEL_ID")
     ),
     Site(
         site="DORM_normal",
         url=os.getenv("DORM_NORMAL"),
         list_key=".date",
-        content_key="",
+        content_key=".board_viewDetail",
         channel_id=os.getenv("DORM_CHANNEL_ID")
     ),
 ]

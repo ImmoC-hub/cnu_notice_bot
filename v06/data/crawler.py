@@ -14,7 +14,7 @@ def fetch_html(url:str):
     response.encoding = response.apparent_encoding
     return response.text
 
-def parse_list(list_url:str, list_key:str)->list[Notice]:
+def get_current(list_url:str, list_key:str)->list[Notice]:
     html = fetch_html(list_url)
     frag = BeautifulSoup(html,"lxml")
 
@@ -27,14 +27,17 @@ def parse_list(list_url:str, list_key:str)->list[Notice]:
         d = row.select_one(list_key)
         href = a.get("href","")
 
-        url = urljoin(list_url)
+        if not a : print("제목&URL 파싱 실패!")
+        elif not d : print("날짜 파싱 실패!")
+
         title = a.get_text(" ",strip=True)
         date = d.get_text(" ",strip=True)
+        url = urljoin(list_url,href.replace("amp;",""))
 
         items.append(
             Notice(
-                site=url,
-                url=href,
+                site=list_url,
+                url=url,
                 title=title,
                 date=date
             )
@@ -45,11 +48,14 @@ def parse_list(list_url:str, list_key:str)->list[Notice]:
 
     return items
 
-def parse_content(content_url:str, content_key:str)->str:
+def get_content(content_url:str, content_key:str)->str:
     html = fetch_html(content_url)
     frag = BeautifulSoup(html,"lxml")
 
     body = frag.select_one(content_key)
-    content = body.get_text(" \n",strip=True)
+    if body:
+        content = body.get_text(" \n",strip=True)
+    else:
+        content = "본문이 비었습니다. 첨부파일을 확인해주세요."
 
     return content
