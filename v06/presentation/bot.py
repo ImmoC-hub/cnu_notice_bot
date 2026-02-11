@@ -1,7 +1,7 @@
 import discord
 from discord.ext import commands
 
-from service import starter, messenger
+from service import messenger
 
 from models import Setting, Site
 
@@ -13,11 +13,25 @@ class CNU_NOTICE_BOT(commands.Bot):
         super().__init__(intents = intents)
 
     async def setup_hook(self):
-        starter.start(self.setting)
+        messenger.init_bot(self.setting)
     
     async def on_ready(self):
         print(f"Logged in as {self.user}\nid = {self.user.id}")
+    
+    async def run_job_and_exit(self):
 
-        for site in self.sites:
-            channel = self.get_channel(site.channel_id)
-            await channel.send(messenger.message(site))
+        try:
+
+            for site in self.sites:
+
+                channel = self.get_channel(site.channel_id)
+                messages = messenger.message(self.setting.headers,site)
+                
+                for message in messages:
+                    await channel.send(message)
+
+        except Exception as exc:
+            print("!예외 발생"+exc.msg)
+
+        finally:
+            await self.close()
