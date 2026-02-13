@@ -36,20 +36,15 @@ class CNU_NOTICE_BOT(commands.Bot):
                 channel = self.get_channel(site.channel_id)
                 if channel is None:
                     channel = await self.fetch_channel(site.channel_id)
-                if channel:
-                    print("채널이 연결되었습니다.")
-                else:
-                    print("채널 연결에 실패했습니다.")
+
                 messages = messenger.message(site)
                 if messages:
-                    print(f"{len(messages)} 개의 공지사항을 불러왔습니다!")
-                else:
-                    print("새로운 공지가 없습니다.")
-                
-                print("메세지를 발송합니다...")
-                for message in messages:
-                    await channel.send(message)
-                print("메세지 발송 완료.")
+                    print(f"{len(messages)} 개의 공지사항을 불러왔습니다!")            
+                    print("메세지를 발송합니다...")
+                    for message in messages:
+                        await channel.send(message)
+                    print("메세지 발송 완료.")
+
 
                 count+=1
 

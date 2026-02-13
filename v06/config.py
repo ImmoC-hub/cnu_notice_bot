@@ -26,55 +26,55 @@ sites = [
         url=os.getenv("COM_BACHELOR_NOTICE"),
         list_key=".b-date",
         content_key=".fr-view",
-        channel_id=os.getenv("COM_CHANNEL_ID")
+        channel_id=int(os.getenv("COM_CHANNEL_ID"))
     ),
     Site(
         site="COM_normal",
         url=os.getenv("COM_NORMAL_NOTICE"),
         list_key=".b-date",
         content_key=".fr-view",
-        channel_id=os.getenv("COM_CHANNEL_ID")
+        channel_id=int(os.getenv("COM_CHANNEL_ID"))
     ),
     Site(
         site="SWUV",
         url=os.getenv("SWUV"),
         list_key=".b-date",
         content_key=".fr-view",
-        channel_id=os.getenv("SWUV_CHANNEL_ID")
+        channel_id=int(os.getenv("SWUV_CHANNEL_ID"))
     ),
     Site(
         site="CNU_normal",
         url=os.getenv("CNU_NORMAL"),
         list_key=".date ",
         content_key=".board_viewDetail",
-        channel_id=os.getenv("CNU_CHANNEL_ID")
+        channel_id=int(os.getenv("CNU_CHANNEL_ID"))
     ),
     Site(
         site="CNU_entp",
         url=os.getenv("CNU_ENTERPRISE"),
         list_key=".date ",
         content_key=".board_viewDetail",
-        channel_id=os.getenv("CNU_CHANNEL_ID")
+        channel_id=int(os.getenv("CNU_CHANNEL_ID"))
     ),
     Site(
         site="CNU_edu",
         url=os.getenv("CNU_EDUCATION"),
         list_key=".date ",
         content_key=".board_viewDetail",
-        channel_id=os.getenv("CNU_CHANNEL_ID")
+        channel_id=int(os.getenv("CNU_CHANNEL_ID"))
     ),
     Site(
         site="DORM_imp",
         url=os.getenv("DORM_IMPORTANT"),
         list_key=".date",
         content_key=".board_viewDetail",
-        channel_id=os.getenv("DORM_CHANNEL_ID")
+        channel_id=int(os.getenv("DORM_CHANNEL_ID"))
     ),
     Site(
         site="DORM_normal",
         url=os.getenv("DORM_NORMAL"),
         list_key=".date",
         content_key=".board_viewDetail",
-        channel_id=os.getenv("DORM_CHANNEL_ID")
+        channel_id=int(os.getenv("DORM_CHANNEL_ID"))
     ),
 ]

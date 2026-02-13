@@ -7,7 +7,7 @@ class Setting:
     discord_bot_token:str
     db_path:str
     guild_id:str
-    request_headers:str
+    request_headers:dict[str]
 
 @dataclass(frozen=True)
 class Site:
@@ -15,7 +15,7 @@ class Site:
     url:str
     list_key:str
     content_key:str
-    channel_id:str
+    channel_id:int
 
 class Base(DeclarativeBase):
     pass

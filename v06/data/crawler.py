@@ -4,9 +4,11 @@ from urllib.parse import urljoin
 
 from models import Notice
 
+
 def init_crawler(request_headers: str):
     global headers
     headers = request_headers
+
 
 def fetch_html(url:str):
     response = requests.get(url,headers=headers, timeout = 15)
@@ -14,7 +16,9 @@ def fetch_html(url:str):
     response.encoding = response.apparent_encoding
     return response.text
 
+
 def get_current(list_url:str, list_key:str)->list[Notice]:
+
     html = fetch_html(list_url)
     frag = BeautifulSoup(html,"lxml")
 
@@ -48,14 +52,15 @@ def get_current(list_url:str, list_key:str)->list[Notice]:
 
     return items
 
+
 def get_content(content_url:str, content_key:str)->str:
     html = fetch_html(content_url)
     frag = BeautifulSoup(html,"lxml")
 
     body = frag.select_one(content_key)
+
     if body:
         content = body.get_text(" \n",strip=True)
-    else:
-        content = "본문이 비었습니다. 첨부파일을 확인해주세요."
+
 
     return content
