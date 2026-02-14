@@ -25,26 +25,26 @@ def init_db(path:str):
 
 def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
-    current_by_url = {n.url:n for n in current}
-    current_urls = set(current_by_url.keys())
+    current_by_title = {n.title:n for n in current}
+    current_titles = set(current_by_title.keys())
 
     with session() as db:
 
-        existing_urls = set(db.scalars(select(Notice.url)
+        existing_titles = set(db.scalars(select(Notice.titles)
                             .where(Notice.site==list_url)))
         
-        to_add_urls = current_urls - existing_urls
-        to_remove_urls = existing_urls - current_urls
+        to_add_titles = current_titles - existing_titles
+        to_remove_titles = existing_titles - current_titles
 
         
-        if to_remove_urls:
+        if to_remove_titles:
             db.execute(
                 delete(Notice)
-                .where(Notice.url.in_(to_remove_urls))
+                .where(Notice.url.in_(to_remove_titles))
             )
         
-        for new in to_add_urls:
-            notice = current_by_url[new]
+        for new in to_add_titles:
+            notice = current_by_title[new]
             db.add(
                 Notice(
                     site=list_url,
@@ -56,6 +56,6 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
         
         db.commit()
     
-    new_notices = [current_by_url[u] for u in to_add_urls]
+    new_notices = [current_by_title[t] for t in to_add_titles]
 
     return new_notices
