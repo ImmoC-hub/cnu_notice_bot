@@ -27,7 +27,7 @@ jobs:
 
       - name: Restore DB from state branch (if exists)
         run: |
-          DB_PATH="v06/notices.db"
+          DB_PATH="v07/notices.db"
           mkdir -p "$(dirname "$DB_PATH")"
 
           git fetch origin state:state || true
@@ -61,11 +61,11 @@ jobs:
         env:
           TZ: Asia/Seoul
         run: |
-          python v06/main.py
+          python v07/main.py
 
       - name: Save DB to state branch
         run: |
-          DB_PATH="v06/notices.db"
+          DB_PATH="v07/notices.db"
           if [ ! -f "$DB_PATH" ]; then
             echo "DB file not found: $DB_PATH"
             exit 1
