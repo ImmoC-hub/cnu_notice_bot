@@ -30,16 +30,22 @@ jobs:
           DB_PATH="v06/notices.db"
           mkdir -p "$(dirname "$DB_PATH")"
 
-          # state 브랜치 가져오기(없으면 무시)
           git fetch origin state:state || true
 
-          # state 브랜치에 DB가 있으면 복원
           if git show state:"$DB_PATH" >/dev/null 2>&1; then
             git show state:"$DB_PATH" > "$DB_PATH"
             echo "Restored $DB_PATH from state branch"
           else
             echo "No previous DB in state branch. Starting fresh."
           fi
+
+      - name: Create .env from secret
+        run: |
+          cat > .env <<'EOF'
+          ${{ secrets.ENV_FILE }}
+          EOF
+          chmod 600 .env
+          echo ".env created"
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -54,8 +60,6 @@ jobs:
       - name: Run script
         env:
           TZ: Asia/Seoul
-          # 필요 시 시크릿 주입 예시:
-          # DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
         run: |
           python v06/main.py
 
@@ -70,7 +74,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          # state 브랜치를 별도 worktree로 체크아웃(없으면 새로 생성)
           rm -rf .state_worktree
           git fetch origin state || true
 
