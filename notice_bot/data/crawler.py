@@ -62,12 +62,4 @@ def get_content(content_url:str, content_key:str)->str:
     if body:
         content = body.get_text(" \n",strip=True)
 
-
-    # if body.find("table"):
-        
-
     return content
-
-
-def capture_content():
-    return
