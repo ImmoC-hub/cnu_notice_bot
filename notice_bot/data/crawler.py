@@ -59,6 +59,18 @@ def get_content(content_url:str, content_key:str)->str:
 
     body = frag.select_one(content_key)
 
+    # 1) 불필요 태그 제거
+    for t in body.select("script, noscript"):
+        t.decompose()
+
+    # 2) 간단한 마크다운 치환(원하시는 규칙대로 조절 가능)
+    for t in body.select("b, strong, u"):
+        t.replace_with(f"**{t.get_text(' ', strip=True)}**")
+
+    for t in body.select("h1, h2, h3, h4, h5, h6"):
+        txt = t.get_text(" ", strip=True)
+        t.replace_with(f"\n# {txt}\n")
+
     if body:
         content = body.get_text(" \n",strip=True)
 

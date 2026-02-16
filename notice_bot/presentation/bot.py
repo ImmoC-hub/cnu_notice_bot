@@ -39,10 +39,8 @@ class CNU_NOTICE_BOT(commands.Bot):
 
                 messages = messenger.message(site)
                 if messages:
-                    print(f"{len(messages)} 개의 공지사항을 불러왔습니다!")            
-                    print("메세지를 발송합니다...")
-                    for message in messages:
-                        await channel.send(message)
+                    print(f"{len(messages)} 개의 공지사항을 불러왔습니다!")
+                    for message in messages: await channel.send(message)
                     print("메세지 발송 완료.")
 
 

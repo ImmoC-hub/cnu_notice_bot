@@ -23,6 +23,11 @@ def init_db(path:str):
     
     Notice.metadata.create_all(bind=engine)
 
+def reset_db():
+    with session() as db: 
+        db.execute(delete(Notice))
+        db.commit()
+
 def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
     current_by_title = {n.title:n for n in current}
@@ -30,7 +35,7 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
     with session() as db:
 
-        existing_titles = set(db.scalars(select(Notice.titles)
+        existing_titles = set(db.scalars(select(Notice.title)
                             .where(Notice.site==list_url)))
         
         to_add_titles = current_titles - existing_titles
