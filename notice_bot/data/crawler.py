@@ -71,6 +71,9 @@ def get_content(content_url:str, content_key:str)->str:
         txt = t.get_text(" ", strip=True)
         t.replace_with(f"\n# {txt}\n")
 
+    for t in body.select("src, table"):
+        t.replace_with("\n(현재 버전은 표/이미지를 지원하지 않습니다.)\n")
+
     if body:
         content = body.get_text(" \n",strip=True)
 
