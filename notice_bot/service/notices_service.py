@@ -6,7 +6,6 @@ from config import settings
 def init_bot():
 
     db_manager.init_db()
-    crawler.init_crawler(settings.request_headers)
     settings.set_site_list(db_manager.read_all_site_name())
     
 

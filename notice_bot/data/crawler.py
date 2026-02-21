@@ -3,7 +3,6 @@ from bs4 import BeautifulSoup
 from urllib.parse import urljoin
 from config import settings
 from models import Notice
-\
 
 
 def fetch_html(url:str):

@@ -15,7 +15,7 @@ class CNU_NOTICE_BOT(commands.Bot):
 
     async def setup_hook(self):
         try:
-            notices_service.init_bot(settings)
+            notices_service.init_bot()
         except Exception as exc:
             print(f"DB 세팅을 실패했습니다.\n오류 메세지 : {exc}")
             return
