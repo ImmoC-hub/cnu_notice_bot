@@ -22,23 +22,23 @@ class CNU_NOTICE_BOT(commands.Bot):
         
         # 봇 공지 수신 여부 설정 : !공지 {site} {받기/안받기}
         @self.command(name="공지", help="공지 수신 여부를 설정합니다. ex) !공지 (사이트 이름) (받기/안받기)")
-        async def set_notice(ctx:commands.Context, site:str, action:str):
+        async def set_notice(ctx:commands.Context, site_name:str, action:str):
 
             if ctx.guild is None:
                 await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
                 return
             
             if not action in ("받기","안받기"):
-                await ctx.send("사용법: `!공지 {site} {받기/안받기}`\n예: `!공지 컴인_학사공지 받기`")
+                await ctx.send("사용법: `!공지 {site_name} {받기/안받기}`\n예: `!공지 컴인_학사공지 받기`")
                 return
             
             agree = True if action=="받기" else False
 
-            if site == "전체":
+            if site_name == "전체":
                 await ctx.send(users_service.want_message(ctx.guild.id, agree))
                 return
-            elif site in settings.site_list:
-                await ctx.send(subscriptions_service.subscribe(ctx.guild.id, site, agree))
+            elif site_name in settings.site_list:
+                await ctx.send(subscriptions_service.subscribe(ctx.guild.id, site_name, agree))
                 return 
             else:
                 await ctx.send("올바른 사이트 명이 아닙니다. 목록 보기 -> !help")
@@ -58,12 +58,12 @@ class CNU_NOTICE_BOT(commands.Bot):
         
 
         # 사이트 별 공지 수신 채널 설정.(개별 변경) : !개별채널변경 (사이트명) #(채널명)
-        async def set_channel(ctx:commands.Context, site:str, channel:discord.TextChannel):
+        async def set_channel(ctx:commands.Context, site_name:str, channel:discord.TextChannel):
             if ctx.guild is None:
                 await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
                 return
             
-            await ctx.send(subscriptions_service.set_channel(ctx.guild.id,site,channel.id)+channel)
+            await ctx.send(subscriptions_service.set_channel(ctx.guild.id,site_name,channel.id)+channel)
 
 
         # 공지 수신 리스트 보기 : !정보
@@ -143,14 +143,14 @@ class CNU_NOTICE_BOT(commands.Bot):
         try:
             print("크롤링을 시작합니다...")
             count = 0
-            for site in settings.site_list:
+            for site_name in settings.site_list:
                 
                 print(f"{count+1}번째 사이트의 크롤링 중입니다... (완료된 사이트: {count} 개)")
                 
-                messages = notices_service.get_message(site)
+                messages = notices_service.get_message(site_name)
                 if messages:
                     print(f"{len(messages)} 개의 공지사항을 불러왔습니다!")
-                    for channel_id in users_service.get_followers(site):
+                    for channel_id in users_service.get_followers(site_name):
                         channel = self.get_channel(channel_id) 
                         if channel is None: 
                             channel = await self.fetch_channel(channel_id)

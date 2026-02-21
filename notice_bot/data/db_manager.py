@@ -77,44 +77,44 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
 #======================Subscription DB==========================
 
-def subscribe(guild_id:int, site:str, enabled:bool)->str:
+def subscribe(guild_id:int, site_name:str, enabled:bool)->str:
     with session() as db:
         try:
             db.execute(
                 update(Subscription)
-                .where(Subscription.guild_id==guild_id and Subscription.site==site)
+                .where(Subscription.guild_id==guild_id and Subscription.site_name==site_name)
                 .value(Subscription.enabled==enabled)
             )
             db.commit()
         except Exception as exc:
             db.rollback()
             print(f"subscribe() 중 오류 발생: {exc}")
-            return f"**{site}** 의 구독 중 오류가 발생했습니다."
+            return f"**{site_name}** 의 구독 중 오류가 발생했습니다."
         if enabled:
-            return f"**{site}**의 공지를 구독했습니다.\n이제부터 해당 사이트의 공지를 수신합니다."
+            return f"**{site_name}**의 공지를 구독했습니다.\n이제부터 해당 사이트의 공지를 수신합니다."
         else:
-            return f"**{site}**의 공지를 구독 해제했습니다.\n이제부터 해당 사이트의 공지를 수신하지 않습니다."
+            return f"**{site_name}**의 공지를 구독 해제했습니다.\n이제부터 해당 사이트의 공지를 수신하지 않습니다."
 
-def set_channel(guild_id:int, site:str, channel_id:int):
+def set_channel(guild_id:int, site_name:str, channel_id:int):
     with session() as db:
         try:
             db.execute(
                 update(Subscription)
-                .where(Subscription.guild_id==guild_id and Subscription.site==site)
+                .where(Subscription.guild_id==guild_id and Subscription.site_name==site_name)
                 .values(Subscription.channel_id==channel_id)
             )
             db.commit()
         except Exception as exc:
             db.rollback()
             print(f"change_channel() 중 오류 발생: {exc}")
-            return f"**{site}**의 공지 수신 채널 변경 중 오류가 발생했습니다."
-        return f"**{site}**의 공지 수신 채널을 변경했습니다.\n현재 채널 : "
+            return f"**{site_name}**의 공지 수신 채널 변경 중 오류가 발생했습니다."
+        return f"**{site_name}**의 공지 수신 채널을 변경했습니다.\n현재 채널 : "
 
-def get_subscribers_by_site(site:str)->list[Subscription]:
+def get_subscribers_by_site(site_name:str)->list[Subscription]:
     with session() as db:
         subscribers= list[db.select(Subscription)
                           .join(User, User.guild_id == Subscription.guild_id)
-                          .where(Subscription.site==site)
+                          .where(Subscription.site_name==site_name)
                           .where(Subscription.enabled.is__(True))
                           .where(User.agreement.is__(True))]
         return subscribers
@@ -149,13 +149,13 @@ def create_user(guild_id:int,channel_id:int):
                     agreement=True
                 )
             )
-            site_list = list(db.scalars(select(Site.site)).all())
-            for site in site_list:
-                if site in settings.base_site:
+            site_list = list(db.scalars(select(Site.site_name)).all())
+            for site_name in site_list:
+                if site_name in settings.base_site:
                     db.add(
                         Subscription(
                             guild_id=guild_id,
-                            site=site,
+                            site_name=site_name,
                             channel_id=channel_id,
                             enabled=True
                         )
@@ -164,7 +164,7 @@ def create_user(guild_id:int,channel_id:int):
                     db.add(
                         Subscription(
                             guild_id=guild_id,
-                            site=site,
+                            site_name=site_name,
                             channel_id=channel_id,
                             enabled=False
                         )
@@ -256,10 +256,10 @@ def update_db_site_all():
     with session() as db:
         try:
             for item in items:
-                if db.select(Site).where(Site.site==item.site):
+                if db.select(Site).where(Site.site_name==item.site_name):
                     db.execute(
                         update(Site)
-                        .where(Site.site==item.site)
+                        .where(Site.site_name==item.site_name)
                         .value(
                             url=item.url,
                             list_date_key=item.list_date_key,
@@ -275,9 +275,9 @@ def update_db_site_all():
 
 def read_all_site_name()->list[str]:
     with session() as db:
-        sites = list(db.scalars(select(Site.site)).all())
+        sites = list(db.scalars(select(Site.site_name)).all())
         return sites
 
-def read_site(site:str)->Site:
+def read_site(site_name:str)->Site:
     with session() as db:
-        return Site(db.select(Site).where(Site.site==site))
+        return Site(db.select(Site).where(Site.site_name==site_name))
