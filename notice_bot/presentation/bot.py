@@ -58,6 +58,7 @@ class CNU_NOTICE_BOT(commands.Bot):
         
 
         # 사이트 별 공지 수신 채널 설정.(개별 변경) : !개별채널변경 (사이트명) #(채널명)
+        @self.command(name="!개별채널변경", help="사이트 별로, 공지를 받을 채널을 설정합니다.")
         async def set_channel(ctx:commands.Context, site_name:str, channel:discord.TextChannel):
             if ctx.guild is None:
                 await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
