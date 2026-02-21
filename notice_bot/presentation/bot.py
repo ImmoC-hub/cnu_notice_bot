@@ -1,8 +1,11 @@
 import discord
-from discord.ext import commands
-
+from discord.ext import commands, tasks
+from datetime import time
+import zoneinfo
 from service import users_service, notices_service, subscriptions_service
 from config import settings
+
+KST = zoneinfo.ZoneInfo("Asia/Seoul")
 
 class CNU_NOTICE_BOT(commands.Bot):
     def __init__(self):
@@ -89,6 +92,26 @@ class CNU_NOTICE_BOT(commands.Bot):
                 "'''"
             )
 
+        self.run_jobs.start()
+
+    @tasks.loop(time=[
+            time(9, 0, tzinfo=KST),
+            time(12, 0, tzinfo=KST),
+            time(15, 0, tzinfo=KST),
+            time(18, 0, tzinfo=KST),
+        ])
+    async def run_jobs(self):
+            # ✅ 여기 들어가는 함수가 매일 해당 시각에 실행됩니다
+            await self.do_work()
+
+    @run_jobs.before_loop
+    async def before_run_jobs(self):
+            # 봇 로그인/준비 완료까지 대기 (중요)
+            await self.wait_until_ready()
+
+    async def do_work(self):
+            self.send_notice()
+    
     
     async def on_ready(self):
         print(f"Logged in as {self.user}\n노티스봇 가동!")
