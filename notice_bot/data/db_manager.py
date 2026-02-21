@@ -2,6 +2,7 @@ import json
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import select, update, delete
+from sqlalchemy.dialects.postgresql import insert
 
 from pathlib import Path
 
@@ -147,39 +148,39 @@ def read_user(guild_id:int)->User|None:
         else : return None
 
 def create_user(guild_id:int,channel_id:int):
+    stmt_user = insert(User).values(
+        guild_id=guild_id,
+        channel_id=channel_id,
+        agreement=True
+    ).on_conflict_do_nothing()
+    stmt_sub_t = insert(Subscription).values(
+        guild_id=guild_id,
+        site_name=site_name,
+        channel_id=channel_id,
+        enabled=True
+    )
+    stmt_sub_f = insert(Subscription).values(
+        guild_id=guild_id,
+        site_name=site_name,
+        channel_id=channel_id,
+        enabled=False
+    )
+
     with session() as db:
         try:
-            db.add(
-                User(
-                    guild_id=guild_id,
-                    channel_id=channel_id,
-                    agreement=True
-                )
-            )
+            db.execute(stmt_user)
             site_list = list(db.scalars(select(Site.site_name)).all())
             for site_name in site_list:
                 if site_name in settings.base_site:
-                    db.add(
-                        Subscription(
-                            guild_id=guild_id,
-                            site_name=site_name,
-                            channel_id=channel_id,
-                            enabled=True
-                        )
-                    )
+                    db.execute(stmt_sub_t)
                 else:
-                    db.add(
-                        Subscription(
-                            guild_id=guild_id,
-                            site_name=site_name,
-                            channel_id=channel_id,
-                            enabled=False
-                        )
-                    )
+                    db.execute(stmt_sub_f)
             db.commit()
+            return "등록이 정상완료되었습니다."
         except Exception as exc:
             db.rollback()
             print(f"유저 추가 중 오류 발생! : {exc}")
+            return "등록에 실패했습니다."
 
 def delete_user(guild_id:int):
     with session() as db:
@@ -245,8 +246,11 @@ def change_base_channel(guild_id:int,channel_id:int)->str:
 #=================================Site DB================================
 
 def reset_db_site():
-
-    text = Path(settings.json_path).read_text(encoding="utf-8")
+    try:
+        text = Path(settings.json_path).read_text(encoding="utf-8")
+    except Exception as exc:
+        print(f"json 불러오는 도중 문제 발생! 에러 메세지 : {exc}")
+        return
     data = json.loads(text)
     items = [Site(**item) for item in data["sites"]]
     if not items: print("JSON 파일이 비었습니다.")

@@ -79,7 +79,7 @@ class CNU_NOTICE_BOT(commands.Bot):
             return
         
         # 서버 입장 시 자동 등록이 제대로 안된 경우의 수동 등록 : !사용자등록
-        @self.command(name="등록",help="자동 등록이 되지 않은 경우, 사용자를 수동 등록합니다.")
+        @self.command(name="사용자등록",help="자동 등록이 되지 않은 경우, 사용자를 수동등록합니다.")
         async def registeration(ctx:commands.Context):
             channel_id = None
             guild=ctx.guild
