@@ -7,6 +7,8 @@ def init_bot():
 
     db_manager.init_db()
     settings.set_site_list(db_manager.read_all_site_name())
+    site_names=db_manager.read_all_site_name()
+    if not site_names: db_manager.reset_db_site()
     
 
 def get_message(site_name:str)->list[str]:

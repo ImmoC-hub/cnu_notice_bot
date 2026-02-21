@@ -78,6 +78,25 @@ class CNU_NOTICE_BOT(commands.Bot):
             await ctx.send(users_service.get_following(ctx.guild.id))
             return
         
+        # 서버 입장 시 자동 등록이 제대로 안된 경우의 수동 등록 : !사용자등록
+        @self.command(name="등록",help="자동 등록이 되지 않은 경우, 사용자를 수동 등록합니다.")
+        async def registeration(ctx:commands.Context):
+            channel_id = None
+            guild=ctx.guild
+            me = guild.me
+            if me:
+                for ch in guild.text_channels:
+                    perms = ch.permissions_for(me)
+                    if perms.view_channel and perms.send_messages:
+                        channel_id = ch.id
+                        break
+            if channel_id is None:
+                print("보낼 수 있는 채널을 찾지 못했습니다. 권한을 확인해주세요.")
+                return
+            msg = users_service.add_user(guild.id,channel_id)
+            await ctx.send(msg)
+            return 
+        
         # 명령어 보기: !명령어
         @self.command(name="명령어",help="사용가능한 명령어를 표시합니다.")
         async def introduce(ctx:commands.Context):
