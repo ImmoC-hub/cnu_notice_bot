@@ -15,6 +15,7 @@ def init_db():
 
     global session
     
+    #PostgreSQL 사용.
     engine = create_engine(settings.db_path, echo=False)
     
     session = sessionmaker(
@@ -45,7 +46,7 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
     with session() as db:
 
         existing_titles = set(db.scalars(select(Notice.title)
-                            .where(Notice.site==list_url)).all())
+                            .where(Notice.site_url==list_url)).all())
         
         to_add_titles = current_titles - existing_titles
         to_remove_titles = existing_titles - current_titles
@@ -54,14 +55,15 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
         if to_remove_titles:
             db.execute(
                 delete(Notice)
-                .where(Notice.site==list_url, Notice.title.in_(to_remove_titles))
+                .where(Notice.site_url==list_url)
+                .where(Notice.title.in_(to_remove_titles))
             )
         
         for new in to_add_titles:
             notice = current_by_title[new]
             db.add(
                 Notice(
-                    site=list_url,
+                    site_url=list_url,
                     url=notice.url,
                     title=notice.title,
                     date=notice.date
@@ -82,8 +84,9 @@ def subscribe(guild_id:int, site_name:str, enabled:bool)->str:
         try:
             db.execute(
                 update(Subscription)
-                .where(Subscription.guild_id==guild_id and Subscription.site_name==site_name)
-                .value(Subscription.enabled==enabled)
+                .where(Subscription.guild_id==guild_id)
+                .where(Subscription.site_name==site_name)
+                .values(enabled=enabled)
             )
             db.commit()
         except Exception as exc:
@@ -100,8 +103,9 @@ def set_channel(guild_id:int, site_name:str, channel_id:int):
         try:
             db.execute(
                 update(Subscription)
-                .where(Subscription.guild_id==guild_id and Subscription.site_name==site_name)
-                .values(Subscription.channel_id==channel_id)
+                .where(Subscription.guild_id==guild_id)
+                .where(Subscription.site_name==site_name)
+                .values(channel_id=channel_id)
             )
             db.commit()
         except Exception as exc:
@@ -112,17 +116,20 @@ def set_channel(guild_id:int, site_name:str, channel_id:int):
 
 def get_subscribers_by_site(site_name:str)->list[Subscription]:
     with session() as db:
-        subscribers= list[db.select(Subscription)
-                          .join(User, User.guild_id == Subscription.guild_id)
-                          .where(Subscription.site_name==site_name)
-                          .where(Subscription.enabled.is__(True))
-                          .where(User.agreement.is__(True))]
+        stmt = (select(Subscription)
+                .join(User, User.guild_id == Subscription.guild_id)
+                .where(Subscription.site_name==site_name)
+                .where(Subscription.enabled.is_(True))
+                .where(User.agreement.is_(True)))
+        subscribers=list(db.scalars(stmt).all())
         return subscribers
     
 def get_sites_by_subscriber(guild_id:int)->list[Subscription]:
     with session() as db:
-        enabled = list[db.select(Subscription)
-                            .where(Subscription.guild_id==guild_id)]
+        stmt = (
+            select(Subscription)
+            .where(Subscription.guild_id==guild_id))
+        enabled = list(db.scalars(stmt).all())
         return enabled
     
 
@@ -135,7 +142,8 @@ def read_users_list()->set[int]:
 
 def read_user(guild_id:int)->User|None:
     with session() as db:
-        user = db.select(User).where(User.guild_id==guild_id)
+        stmt = select(User).where(User.guild_id==guild_id)
+        user = db.scalars(stmt).one_or_none()
         if user: return user
         else : return None
 
@@ -189,7 +197,8 @@ def read_receive(guild_id:int)->bool|None:
     
 def read_all_receiver()->list[User]:
     with session() as db:
-        return list(db.select(User).where(User.agreement==True).all())
+        stmt = select(User).where(User.agreement.is_(True))
+        return list(db.scalars(stmt).all())
 
 def update_receive(guild_id:int, agreement:bool):
     with session() as db:
@@ -221,8 +230,9 @@ def change_base_channel(guild_id:int,channel_id:int)->str:
                 )
             db.execute(
                 update(Subscription)
+                .where(Subscription.guild_id==guild_id)
                 .where(Subscription.channel_id==current)
-                .value(channel_id=channel_id)    
+                .values(channel_id=channel_id)    
                 )
             db.commit()
             return "기본 채널을 변경했습니다."
@@ -237,7 +247,8 @@ def change_base_channel(guild_id:int,channel_id:int)->str:
 
 def reset_db_site():
 
-    data = json.load(Path(settings.json_path).read_text(encoding="utf-8"))
+    text = Path(settings.json_path).read_text(encoding="utf-8")
+    data = json.loads(text)
     items = [Site(**item) for item in data["sites"]]
     if not items: print("JSON 파일이 비었습니다.")
     with session() as db:
@@ -250,17 +261,19 @@ def reset_db_site():
             print(f"Site 리셋 중 오류: {exc}")
 
 def update_db_site_all():
-    data = json.load(Path(settings.json_path).read_text(encoding="utf-8"))
+    text = Path(settings.json_path).read_text(encoding="utf-8")
+    data = json.loads(text)
     items = [Site(**item) for item in data["sites"]]
     if not items: print("JSON 파일이 비었습니다.")
     with session() as db:
         try:
             for item in items:
-                if db.select(Site).where(Site.site_name==item.site_name):
+                exists = db.scalar(select(Site.site_name).where(Site.site_name == item.site_name))
+                if exists:
                     db.execute(
                         update(Site)
-                        .where(Site.site_name==item.site_name)
-                        .value(
+                        .where(Site.site_name == item.site_name)
+                        .values(
                             url=item.url,
                             list_date_key=item.list_date_key,
                             content_body_key=item.content_body_key,
@@ -268,6 +281,8 @@ def update_db_site_all():
                             content_image_key=item.content_image_key,
                         )
                     )
+                else:
+                    db.add(item)
             db.commit()
         except Exception as exc:
             db.rollback()
@@ -278,6 +293,7 @@ def read_all_site_name()->list[str]:
         sites = list(db.scalars(select(Site.site_name)).all())
         return sites
 
-def read_site(site_name:str)->Site:
+def read_site(site_name:str)->Site|None:
     with session() as db:
-        return Site(db.select(Site).where(Site.site_name==site_name))
+        stmt = select(Site).where(Site.site_name == site_name)
+        return db.scalars(stmt).one_or_none()
