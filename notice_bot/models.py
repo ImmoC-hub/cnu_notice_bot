@@ -47,7 +47,7 @@ class Subscription(Base):
         primary_key=True,
     )
     channel_id: Mapped[int] = mapped_column(BigInteger,nullable=False)
-    subscription=Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    subscription:Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     user:Mapped[User]=relationship(back_populates="subscription")
     site:Mapped[Site]=relationship(back_populates="subscription")
