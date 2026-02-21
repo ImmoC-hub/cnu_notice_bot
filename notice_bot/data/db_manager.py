@@ -114,12 +114,15 @@ def change_channel(guild_id:int, site:str, channel_id:int):
 
 def get_subscribers_by_site(site:str)->list[Subscription]:
     with session() as db:
-        subscribers= list[db.select(Subscription).where(Subscription.site==site and Subscription.subscription==True)]
+        subscribers= list[db.select(Subscription)
+                          .where(Subscription.site==site 
+                                 and Subscription.subscription==True)]
         return subscribers
     
 def get_sites_by_subscriber(guild_id:int)->list[Subscription]:
     with session() as db:
-        subscription = list[db.select(Subscription).where(Subscription.guild_id==guild_id)]
+        subscription = list[db.select(Subscription)
+                            .where(Subscription.guild_id==guild_id)]
         return subscription
     
 
@@ -184,6 +187,9 @@ def read_receive(guild_id:int)->bool|None:
     with session() as db:
         return db.scalar(select(User.agreement).where(User.guild_id==guild_id))
     
+def read_all_receiver()->list[User]:
+    with session() as db:
+        return list(db.select(User).where(User.agreement==True).all())
 
 def update_receive(guild_id:int, agreement:bool):
     with session() as db:

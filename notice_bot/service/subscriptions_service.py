@@ -13,5 +13,17 @@ def subscribe(guild_id:int, site:str, subscription:bool)->str:
 
 
 # 특정 사이트에서의 공지를 전달받길 원하는 guild들의 channel_id 반환
-def get_follower(site:str)->list[int]:
-    return db_manager.read_channel_ids_by_site(site)
+def get_followers(site:str)->list[int]:
+    subscriptions = {lambda x: x.guild_id:x.channel_id for x in db_manager.get_subscribers_by_site(site)}
+    all_followers = set(subscriptions.keys())
+    agreements = {lambda x : x.guild_id for x in db_manager.read_all_receiver()}
+
+    fake_followers = all_followers - agreements
+    real_followers = all_followers - fake_followers
+
+    ids = []
+
+    for real_follower in real_followers:
+        ids.append(subscriptions[real_follower])
+
+    return ids

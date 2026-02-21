@@ -1,21 +1,18 @@
 import discord
 from discord.ext import commands
 
-from service import messenger, users_manager
-from config import site_list
-from models import Setting, Site, Users
+from notice_bot.service import users_service, notices_service, subscriptions_service
+from config import settings
 
 class CNU_NOTICE_BOT(commands.Bot):
-    def __init__(self,settings:Setting,sites:list[Site]):
+    def __init__(self):
         intents = discord.Intents.default()
-        self.settings=settings
-        self.sites=sites
         self.ids:set[int]
         super().__init__(command_prefix="!",intents = intents)
 
     async def setup_hook(self):
         try:
-            messenger.init_bot(self.settings)
+            notices_service.init_bot(settings)
         except Exception as exc:
             print(f"DB 세팅을 실패했습니다.\n오류 메세지 : {exc}")
             return
@@ -35,7 +32,7 @@ class CNU_NOTICE_BOT(commands.Bot):
             agree = True if action=="받기" else False
 
             if site == "전체":
-                await ctx.send(users_manager.want_message(ctx.guild.id, agree))
+                await ctx.send(subscriptions_service.want_message(ctx.guild.id, agree))
                 return
             elif site in site_list:
                 await ctx.send("올바른 사이트 명이 아닙니다. 목록 보기 -> !help")
@@ -53,7 +50,7 @@ class CNU_NOTICE_BOT(commands.Bot):
                 await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
                 return
             
-            await ctx.send(users_manager.set_channel(ctx.guild.id, channel.id))
+            await ctx.send(users_service.set_channel(ctx.guild.id, channel.id))
             return
             
 
@@ -64,14 +61,13 @@ class CNU_NOTICE_BOT(commands.Bot):
                 await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
                 return
             
-            await ctx.send(users_manager.get_following(ctx.guild.id))
+            await ctx.send(users_service.get_following(ctx.guild.id))
             return
 
     
     async def on_ready(self):
         print(f"Logged in as {self.user}\n노티스봇 가동!")
         self.ids={g.id for g in self.guilds}
-        self.loop.create_task(self.run_job_and_exit())
     
     async def on_guild_join(self, guild:discord.Guild):
         # 봇이 메시지 보낼 수 있는 첫 텍스트 채널 찾기
@@ -83,10 +79,10 @@ class CNU_NOTICE_BOT(commands.Bot):
                 if perms.view_channel and perms.send_messages:
                     channel_id = ch.id
                     break
-        users_manager.add_user(guild.id,channel_id)
+        users_service.add_user(guild.id,channel_id)
 
     async def on_guild_remove(self, guild:discord.Guild):
-        users_manager.erase_user(guild.id)
+        users_service.erase_user(guild.id)
 
 
     def run(self):
@@ -103,10 +99,10 @@ class CNU_NOTICE_BOT(commands.Bot):
                 
                 print(f"{count+1}번째 사이트의 크롤링 중입니다... (완료된 사이트: {count} 개)")
                 
-                messages = messenger.message(site)
+                messages = notices_service.message(site)
                 if messages:
                     print(f"{len(messages)} 개의 공지사항을 불러왔습니다!")
-                    for channel_id in users_manager.get_follower(site.site):
+                    for channel_id in users_service.get_follower(site.site):
                         channel = self.get_channel(channel_id) 
                         if channel is None: 
                             channel = await self.fetch_channel(channel_id)
