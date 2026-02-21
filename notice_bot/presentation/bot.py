@@ -10,6 +10,7 @@ KST = zoneinfo.ZoneInfo("Asia/Seoul")
 class CNU_NOTICE_BOT(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
+        intents.message_content = True
         self.ids:set[int]
         super().__init__(command_prefix="!",intents = intents)
 
@@ -58,13 +59,13 @@ class CNU_NOTICE_BOT(commands.Bot):
         
 
         # 사이트 별 공지 수신 채널 설정.(개별 변경) : !개별채널변경 (사이트명) #(채널명)
-        @self.command(name="!개별채널변경", help="사이트 별로, 공지를 받을 채널을 설정합니다.")
+        @self.command(name="개별채널변경", help="사이트 별로, 공지를 받을 채널을 설정합니다.")
         async def set_channel(ctx:commands.Context, site_name:str, channel:discord.TextChannel):
             if ctx.guild is None:
                 await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
                 return
-            
-            await ctx.send(subscriptions_service.set_channel(ctx.guild.id,site_name,channel.id)+channel)
+            msg = subscriptions_service.set_channel(ctx.guild.id, site_name, channel.id)
+            await ctx.send(f"{msg}\n설정 채널: {channel.mention}")
 
 
         # 공지 수신 리스트 보기 : !정보
@@ -82,7 +83,6 @@ class CNU_NOTICE_BOT(commands.Bot):
         async def introduce(ctx:commands.Context):
             sites = "',\t'".join(settings.site_list)
             msg = (
-                "'''\n"
                 "**명령어 목록**\n"
                 "'!공지 전체 받기' / '!공지 전체 안받기'  ->  공지 수신 전체를 거부합니다.\n"
                 "'!공지 (사이트명) 받기' / !공지 (사이트명) 안받기 -> 특정 사이트의 공지 수신을 거부합니다.\n"
@@ -90,8 +90,9 @@ class CNU_NOTICE_BOT(commands.Bot):
                 "'!기본채널변경 #(채널명)'  ->  공지를 전달받는 기본 채널을 변경합니다.\n"
                 "'!개별채널변경 사이트명 #(채널명)' -> 사이트 별 공지를 전달받는 채널을 변경합니다.\n"
                 "'!정보' -> 사용자의 현재 서버 ID, 채널ID, 사이트 별 수신여부와 채널을 출력합니다.\n"
-                "'''"
-            )
+                )
+            await ctx.send(msg)
+            return
 
         self.run_jobs.start()
 
@@ -111,7 +112,7 @@ class CNU_NOTICE_BOT(commands.Bot):
             await self.wait_until_ready()
 
     async def do_work(self):
-            self.send_notice()
+            await self.send_notice()
     
     
     async def on_ready(self):
@@ -128,7 +129,21 @@ class CNU_NOTICE_BOT(commands.Bot):
                 if perms.view_channel and perms.send_messages:
                     channel_id = ch.id
                     break
+        if channel_id is None:
+            print("보낼 수 있는 채널을 찾지 못했습니다. 권한을 확인해주세요.")
+            return
         users_service.add_user(guild.id,channel_id)
+        print(f"서버(id:{guild.id})에 입장합니다.\n기본 채널id:{channel_id}")
+        channel = self.get_channel(channel_id) 
+        if channel is None: 
+            channel = await self.fetch_channel(channel_id)
+        msg = (
+            "안녕하세요! 충남대 컴퓨터인공지능학부 공지봇 입니다.\n"
+            "매일 9시,12시,15시,18시에 알림을 확인해 메세지를 보내드립니다.\n"
+            "'!명령어'를 통해 명령어를 확인하실 수 있습니다."
+        )
+        await channel.send(msg)
+
 
     async def on_guild_remove(self, guild:discord.Guild):
         users_service.erase_user(guild.id)
@@ -152,15 +167,23 @@ class CNU_NOTICE_BOT(commands.Bot):
                 if messages:
                     print(f"{len(messages)} 개의 공지사항을 불러왔습니다!")
                     for channel_id in users_service.get_followers(site_name):
-                        channel = self.get_channel(channel_id) 
-                        if channel is None: 
-                            channel = await self.fetch_channel(channel_id)
-                        await channel.send(messages)
+                        try:
+                            if channel_id is None: continue
+                            channel = self.get_channel(channel_id) 
+                            if channel is None: 
+                                channel = await self.fetch_channel(channel_id)
+                            for message in messages:
+                                await channel.send(message)
+                        except discord.Forbidden:
+                            print(f"[권한없음] channel_id={channel_id}")
+                        except discord.NotFound:
+                            print(f"[채널없음] channel_id={channel_id}")
+                        except discord.HTTPException as e:
+                            print(f"[전송실패] channel_id={channel_id} err={e}")
                 count+=1
-
+        
         except Exception as exc:
             print(f"예외 발생!! 사유 : {exc}")
 
         finally:
             print("새로운 공지의 발송이 완료되었습니다!")
-            await self.close()
