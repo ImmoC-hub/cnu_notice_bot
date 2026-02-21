@@ -40,7 +40,7 @@ def get_current(list_url:str, list_key:str)->list[Notice]:
 
         items.append(
             Notice(
-                site=list_url,
+                site_url=list_url,
                 url=url,
                 title=title,
                 date=date

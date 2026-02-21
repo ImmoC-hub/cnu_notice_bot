@@ -11,8 +11,9 @@ def init_bot(setting:Setting):
     settings.set_site_list(db_manager.read_all_site_name())
     
 
-def get_message(site:Site)->list[str]:
+def get_message(site_name:str)->list[str]:
 
+    site = db_manager.read_site(site_name)
     current = crawler.get_current(site.url,site.list_key)
     new_notices = db_manager.get_new(site.url, current)
 

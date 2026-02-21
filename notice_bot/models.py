@@ -11,7 +11,7 @@ class Base(DeclarativeBase):
 
 class Notice(Base):
     __tablename__ = "notices"
-    site: Mapped[str] = mapped_column(String, primary_key=True)
+    site_url: Mapped[str] = mapped_column(String, primary_key=True)
     url: Mapped[str] = mapped_column(String, primary_key=True)
     title: Mapped[str] = mapped_column(String, nullable=False)
     date: Mapped[str] = mapped_column(String, nullable=False)
