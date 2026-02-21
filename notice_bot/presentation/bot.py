@@ -1,7 +1,7 @@
 import discord
 from discord.ext import commands
 
-from notice_bot.service import users_service, notices_service, subscriptions_service
+from service import users_service, notices_service, subscriptions_service
 from config import settings
 
 class CNU_NOTICE_BOT(commands.Bot):

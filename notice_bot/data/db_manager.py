@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import select, update, delete
 
-from pathlib import Paths
+from pathlib import Path
 
 from models import Base,Notice,User,Site,Subscription
 
@@ -235,7 +235,7 @@ def change_base_channel(guild_id:int,channel_id:int)->str:
 
 def reset_db_site():
 
-    data = json.load(Paths(settings.json_path).read_text(encoding="utf-8"))
+    data = json.load(Path(settings.json_path).read_text(encoding="utf-8"))
     items = [Site(**item) for item in data["sites"]]
     if not items: print("JSON 파일이 비었습니다.")
     with session() as db:
@@ -248,7 +248,7 @@ def reset_db_site():
             print(f"Site 리셋 중 오류: {exc}")
 
 def update_db_site_all():
-    data = json.load(Paths(settings.json_path).read_text(encoding="utf-8"))
+    data = json.load(Path(settings.json_path).read_text(encoding="utf-8"))
     items = [Site(**item) for item in data["sites"]]
     if not items: print("JSON 파일이 비었습니다.")
     with session() as db:
