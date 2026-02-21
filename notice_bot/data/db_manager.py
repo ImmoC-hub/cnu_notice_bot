@@ -147,24 +147,12 @@ def read_user(guild_id:int)->User|None:
         if user: return user
         else : return None
 
-def create_user(guild_id:int,channel_id:int):
+def create_user(guild_id:int,channel_id:int)->str:
     stmt_user = insert(User).values(
         guild_id=guild_id,
         channel_id=channel_id,
         agreement=True
     ).on_conflict_do_nothing()
-    stmt_sub_t = insert(Subscription).values(
-        guild_id=guild_id,
-        site_name=site_name,
-        channel_id=channel_id,
-        enabled=True
-    )
-    stmt_sub_f = insert(Subscription).values(
-        guild_id=guild_id,
-        site_name=site_name,
-        channel_id=channel_id,
-        enabled=False
-    )
 
     with session() as db:
         try:
@@ -172,8 +160,21 @@ def create_user(guild_id:int,channel_id:int):
             site_list = list(db.scalars(select(Site.site_name)).all())
             for site_name in site_list:
                 if site_name in settings.base_site:
+                    stmt_sub_t = insert(Subscription).values(
+                        guild_id=guild_id,
+                        site_name=site_name,
+                        channel_id=channel_id,
+                        enabled=True
+                    ).on_conflict_do_nothing()
                     db.execute(stmt_sub_t)
                 else:
+                    stmt_sub_f = insert(Subscription).values(
+                        guild_id=guild_id,
+                        site_name=site_name,
+                        channel_id=channel_id,
+                        enabled=False
+                    ).on_conflict_do_nothing()
+
                     db.execute(stmt_sub_f)
             db.commit()
             return "등록이 정상완료되었습니다."

@@ -1,8 +1,8 @@
 from data import db_manager
 from config import settings
 
-def add_user(guild_id:int,channel_id:int):
-    db_manager.create_user(guild_id,channel_id)
+def add_user(guild_id:int,channel_id:int)->str:
+    return db_manager.create_user(guild_id,channel_id)
 
 
 def erase_user(guild_id:int):
