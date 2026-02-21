@@ -4,7 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy import select, update, delete
 
-from pathlib import Path,Paths
+from pathlib import Paths
 
 from models import Base,Notice,User,Site,Subscription
 
@@ -13,11 +13,9 @@ from config import settings
 
 def init_db():
 
-    db_path = Path(settings.db_path).resolve()
-
     global session
     
-    engine = create_engine(f"sqlite:///{db_path.as_posix()}", echo=False)
+    engine = create_engine(settings.db_path, echo=False)
     
     session = sessionmaker(
         bind=engine,
