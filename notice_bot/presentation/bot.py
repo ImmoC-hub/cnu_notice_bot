@@ -134,7 +134,7 @@ class CNU_NOTICE_BOT(commands.Bot):
 
 
     def run(self):
-        token = self.settings.discord_bot_token
+        token = settings.discord_bot_token
         return super().run(token)
 
     # 공지 기능. 하루 6시간 간격으로 작동해야함.
