@@ -1,15 +1,19 @@
+import json
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy import select, delete
+from sqlalchemy import select, update, delete
 
-from pathlib import Path
+from pathlib import Path,Paths
 
-from models import Notice
+from models import Base,Notice,User,Site,Subscription
+
+from config import settings
 
 
-def init_db(path:str):
+def init_db():
 
-    db_path = Path(path).resolve()
+    db_path = Path(settings.db_path).resolve()
 
     global session
     
@@ -21,12 +25,19 @@ def init_db(path:str):
         expire_on_commit=False
     )
     
-    Notice.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
 
-def reset_db():
+
+# ==========Notice DB=================== 
+
+def reset_db_notice():
     with session() as db: 
-        db.execute(delete(Notice))
-        db.commit()
+        try:
+            db.execute(delete(Notice))
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"DB 리셋 중 오류발생 : {exc}")
 
 def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
@@ -36,7 +47,7 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
     with session() as db:
 
         existing_titles = set(db.scalars(select(Notice.title)
-                            .where(Notice.site==list_url)))
+                            .where(Notice.site==list_url)).all())
         
         to_add_titles = current_titles - existing_titles
         to_remove_titles = existing_titles - current_titles
@@ -45,7 +56,7 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
         if to_remove_titles:
             db.execute(
                 delete(Notice)
-                .where(Notice.url.in_(to_remove_titles))
+                .where(Notice.site==list_url, Notice.title.in_(to_remove_titles))
             )
         
         for new in to_add_titles:
@@ -64,3 +75,216 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
     new_notices = [current_by_title[t] for t in to_add_titles]
 
     return new_notices
+
+
+#======================Subscription DB==========================
+
+def subscribe(guild_id:int, site:str, subscription:bool):
+    with session() as db:
+        try:
+            db.execute(
+                update(Subscription)
+                .where(Subscription.guild_id==guild_id and Subscription.site==site)
+                .value(Subscription.subscription==subscription)
+            )
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"subscribe() 중 오류 발생: {exc}")
+
+def change_channel(guild_id:int, site:str, channel_id:int):
+    with session() as db:
+        try:
+            db.execute(
+                update(Subscription)
+                .where(Subscription.guild_id==guild_id and Subscription.site==site)
+                .values(Subscription.channel_id==channel_id)
+            )
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"subscribe() 중 오류 발생: {exc}")
+
+def get_subscribers_by_site(site:str)->list[Subscription]:
+    with session() as db:
+        subscribers= list[db.select(Subscription).where(Subscription.site==site and Subscription.subscription==True)]
+        return subscribers
+    
+def get_sites_by_subscriber(guild_id:int)->list[Subscription]:
+    with session() as db:
+        subscription = list[db.select(Subscription).where(Subscription.guild_id==guild_id)]
+        return subscription
+    
+
+# ==========User DB=================== 
+
+def read_all_users()->set[int]:
+    with session() as db:
+        existing_users=set(db.scalars(select(User.guild_id)).all())
+        return existing_users
+
+
+def create_user(guild_id:int,channel_id:int):
+    with session() as db:
+        try:
+            db.add(
+                User(
+                    guild_id=guild_id,
+                    channel_id=channel_id,
+                    agreement=True
+                )
+            )
+            site_list = list(db.scalars(select(Site.site)).all())
+            for site in site_list:
+                if site in settings.base_site:
+                    db.add(
+                        Subscription(
+                            guild_id=guild_id,
+                            site=site,
+                            channel_id=channel_id,
+                            subscription=True
+                        )
+                    )
+                else:
+                    db.add(
+                        Subscription(
+                            guild_id=guild_id,
+                            site=site,
+                            channel_id=channel_id,
+                            subscription=False
+                        )
+                    )
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"유저 추가 중 오류 발생! : {exc}")
+
+def delete_user(guild_id:int):
+    with session() as db:
+        try:    
+            db.execute(delete(User).where(User.guild_id==guild_id))
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"유저 삭제 중 오류 발생! : {exc}")
+
+def read_receive(guild_id:int)->bool|None:
+    with session() as db:
+        return db.scalar(select(User.receive).where(User.guild_id==guild_id))
+    
+
+def update_receive(guild_id:int, agreement:bool):
+    with session() as db:
+        try:
+            db.execute(update(User)
+                    .where(User.guild_id==guild_id)
+                    .values(agreement=agreement)
+                    )
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"전체 수신 여부 수정 중 오류 발생!\n{exc}")
+
+def read_follow(guild_id:int, site:str):
+    with session() as db:
+        favors = db.scalar(
+            select(User.favors)
+            .where(User.guild_id==guild_id)
+            ) or {}
+        return favors.get(site)
+                      
+def read_all_follow(guild_id:int)->dict[str,int]|None:
+    with session() as db:
+        return db.scalar(
+            select(User.favors)
+            .where(User.guild_id==guild_id)
+        )
+    
+def update_follow(guild_id:int,site:str,favor:bool):
+    with session() as db:
+        try:
+            favors = db.scalar(
+                select(User.favors)
+                .where(User.guild_id==guild_id)
+                ) or {}
+            favors[site]=favor
+            db.execute(update(User)
+                    .where(User.guild_id==guild_id)
+                    .values(favors=favors)
+                    )
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"개별 수신 여부 수정 중 오류 발생!\n{exc}")
+
+def read_channel_id(guild_id:int)->int|None:
+    with session() as db:
+        return db.scalar(select(User.channel_id).where(User.guild_id==guild_id))
+
+def change_base_channel(guild_id:int,channel_id:int)->str:
+    with session() as db:
+        try:
+            db.execute(update(User)
+                    .where(User.guild_id==guild_id)
+                    .values(channel_id=channel_id)
+                    )
+            db.commit()
+            return "공지 수신 채널을 변경했습니다."
+        
+        except Exception as exc:
+            db.rollback()
+            print(f"수신 채널 수정 중 오류 발생!\n{exc}")
+            return "수신 채널 변경에 실패했습니다."
+        
+    
+#=================================Site DB================================
+
+def reset_db_site():
+
+    data = json.load(Paths(settings.json_path).read_text(encoding="utf-8"))
+    items = [Site(**item) for item in data["sites"]]
+    if not items: print("JSON 파일이 비었습니다.")
+    with session() as db:
+        try:
+            db.execute(delete(Site))
+            db.add_all(items)
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"Site 리셋 중 오류: {exc}")
+
+def update_db_site_all():
+    data = json.load(Paths(settings.json_path).read_text(encoding="utf-8"))
+    items = [Site(**item) for item in data["sites"]]
+    if not items: print("JSON 파일이 비었습니다.")
+    with session() as db:
+        try:
+            for item in items:
+                if db.select(Site).where(Site.site==item.site):
+                    db.execute(
+                        update(Site)
+                        .where(Site.site==item.site)
+                        .value(
+                            url=item.url,
+                            list_date_key=item.list_date_key,
+                            content_body_key=item.content_body_key,
+                            content_file_key=item.content_file_key,
+                            content_image_key=item.content_image_key,
+                        )
+                    )
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"Site 리셋 중 오류: {exc}")
+
+def read_sites_name()->list[str]:
+    with session() as db:
+        sites = list(db.scalars(select(Site.site)).all())
+        return sites
+
+def read_site(site:str)->Site:
+    with session() as db:
+        return db.select(Site).where(Site.site==site)
+    
+
+
