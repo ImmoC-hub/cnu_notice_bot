@@ -37,7 +37,7 @@ def get_following(guild_id:int)->str:
     if not subscriptions : return "(오류) 구독 현황을 찾을 수 없습니다."
 
     msg = (
-        f"**유저 정보**\n"
+        f"**사용자 정보**\n\n"
         f"**서버 아이디** : {user.guild_id}\n"
         f"**채널 아이디** : {user.channel_id}\n"
         f"**공지 수신 여부** : {user.agreement}\n\n"
@@ -45,9 +45,9 @@ def get_following(guild_id:int)->str:
 
     for subscription in subscriptions:
         msg += (
-            f"**{subscription.site_name}**\n\t\t"
-            f"- 수신 채널 ID : {subscription.channel_id}\n\t\t"
-            f"- 수신 여부 : {subscription.subscription}\n"
+            f"**{subscription.site_name}**"
+            f"\n\t\t- 수신 채널 ID : {subscription.channel_id}"
+            f"\n\t\t- 수신 여부 : {subscription.enabled}\n\n"
         )
 
     return msg
