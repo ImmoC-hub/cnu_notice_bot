@@ -77,20 +77,20 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
 #======================Subscription DB==========================
 
-def subscribe(guild_id:int, site:str, subscription:bool)->str:
+def subscribe(guild_id:int, site:str, enabled:bool)->str:
     with session() as db:
         try:
             db.execute(
                 update(Subscription)
                 .where(Subscription.guild_id==guild_id and Subscription.site==site)
-                .value(Subscription.subscription==subscription)
+                .value(Subscription.enabled==enabled)
             )
             db.commit()
         except Exception as exc:
             db.rollback()
             print(f"subscribe() 중 오류 발생: {exc}")
             return f"**{site}** 의 구독 중 오류가 발생했습니다."
-        if subscription:
+        if enabled:
             return f"**{site}**의 공지를 구독했습니다.\n이제부터 해당 사이트의 공지를 수신합니다."
         else:
             return f"**{site}**의 공지를 구독 해제했습니다.\n이제부터 해당 사이트의 공지를 수신하지 않습니다."
@@ -113,15 +113,17 @@ def set_channel(guild_id:int, site:str, channel_id:int):
 def get_subscribers_by_site(site:str)->list[Subscription]:
     with session() as db:
         subscribers= list[db.select(Subscription)
-                          .where(Subscription.site==site 
-                                 and Subscription.subscription==True)]
+                          .join(User, User.guild_id == Subscription.guild_id)
+                          .where(Subscription.site==site)
+                          .where(Subscription.enabled.is__(True))
+                          .where(User.agreement.is__(True))]
         return subscribers
     
 def get_sites_by_subscriber(guild_id:int)->list[Subscription]:
     with session() as db:
-        subscription = list[db.select(Subscription)
+        enabled = list[db.select(Subscription)
                             .where(Subscription.guild_id==guild_id)]
-        return subscription
+        return enabled
     
 
 # ==========User DB=================== 
@@ -155,7 +157,7 @@ def create_user(guild_id:int,channel_id:int):
                             guild_id=guild_id,
                             site=site,
                             channel_id=channel_id,
-                            subscription=True
+                            enabled=True
                         )
                     )
                 else:
@@ -164,7 +166,7 @@ def create_user(guild_id:int,channel_id:int):
                             guild_id=guild_id,
                             site=site,
                             channel_id=channel_id,
-                            subscription=False
+                            enabled=False
                         )
                     )
             db.commit()
