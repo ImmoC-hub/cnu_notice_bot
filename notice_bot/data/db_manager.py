@@ -79,7 +79,7 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
 #======================Subscription DB==========================
 
-def subscribe(guild_id:int, site:str, subscription:bool):
+def subscribe(guild_id:int, site:str, subscription:bool)->str:
     with session() as db:
         try:
             db.execute(
@@ -91,6 +91,11 @@ def subscribe(guild_id:int, site:str, subscription:bool):
         except Exception as exc:
             db.rollback()
             print(f"subscribe() 중 오류 발생: {exc}")
+            return f"**{site}** 의 구독 중 오류가 발생했습니다."
+        if subscription:
+            return f"**{site}** 사이트를 구독했습니다.\n이제부터 해당 사이트의 공지를 수신합니다."
+        else:
+            return f"**{site}** 사이트를 구독 해제했습니다.\n이제부터 해당 사이트의 공지를 수신하지 않습니다."
 
 def change_channel(guild_id:int, site:str, channel_id:int):
     with session() as db:
@@ -103,7 +108,9 @@ def change_channel(guild_id:int, site:str, channel_id:int):
             db.commit()
         except Exception as exc:
             db.rollback()
-            print(f"subscribe() 중 오류 발생: {exc}")
+            print(f"change_channel() 중 오류 발생: {exc}")
+            return f"**{site}** 사이트의 수신 채널 변경 중 오류가 발생했습니다."
+        return f"**{site}** 사이트의 수신 채널을 변경했습니다.\n현재 채널 : "
 
 def get_subscribers_by_site(site:str)->list[Subscription]:
     with session() as db:
@@ -185,39 +192,7 @@ def update_receive(guild_id:int, agreement:bool):
             db.rollback()
             print(f"전체 수신 여부 수정 중 오류 발생!\n{exc}")
 
-def read_follow(guild_id:int, site:str):
-    with session() as db:
-        favors = db.scalar(
-            select(User.favors)
-            .where(User.guild_id==guild_id)
-            ) or {}
-        return favors.get(site)
-                      
-def read_all_follow(guild_id:int)->dict[str,int]|None:
-    with session() as db:
-        return db.scalar(
-            select(User.favors)
-            .where(User.guild_id==guild_id)
-        )
-    
-def update_follow(guild_id:int,site:str,favor:bool):
-    with session() as db:
-        try:
-            favors = db.scalar(
-                select(User.favors)
-                .where(User.guild_id==guild_id)
-                ) or {}
-            favors[site]=favor
-            db.execute(update(User)
-                    .where(User.guild_id==guild_id)
-                    .values(favors=favors)
-                    )
-            db.commit()
-        except Exception as exc:
-            db.rollback()
-            print(f"개별 수신 여부 수정 중 오류 발생!\n{exc}")
-
-def read_channel_id(guild_id:int)->int|None:
+def read_base_channel(guild_id:int)->int|None:
     with session() as db:
         return db.scalar(select(User.channel_id).where(User.guild_id==guild_id))
 
@@ -229,12 +204,12 @@ def change_base_channel(guild_id:int,channel_id:int)->str:
                     .values(channel_id=channel_id)
                     )
             db.commit()
-            return "공지 수신 채널을 변경했습니다."
+            return "기본 채널을 변경했습니다."
         
         except Exception as exc:
             db.rollback()
             print(f"수신 채널 수정 중 오류 발생!\n{exc}")
-            return "수신 채널 변경에 실패했습니다."
+            return "기본 채널 변경에 실패했습니다."
         
     
 #=================================Site DB================================
@@ -284,7 +259,4 @@ def read_sites_name()->list[str]:
 
 def read_site(site:str)->Site:
     with session() as db:
-        return db.select(Site).where(Site.site==site)
-    
-
-
+        return Site(db.select(Site).where(Site.site==site))
