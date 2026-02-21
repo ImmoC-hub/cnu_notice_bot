@@ -1,17 +1,13 @@
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin
-
+from config import settings
 from models import Notice
-
-
-def init_crawler(request_headers: str):
-    global headers
-    headers = request_headers
+\
 
 
 def fetch_html(url:str):
-    response = requests.get(url,headers=headers, timeout = 15)
+    response = requests.get(url,headers=settings.request_headers, timeout = 15)
     response.raise_for_status()
     response.encoding = response.apparent_encoding
     return response.text

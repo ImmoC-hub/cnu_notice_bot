@@ -1,13 +1,12 @@
 
 
 from data import crawler, db_manager
-from models import Site, Setting
 from config import settings
 
-def init_bot(setting:Setting):
+def init_bot():
 
-    db_manager.init_db(setting.db_path)
-    crawler.init_crawler(setting.request_headers)
+    db_manager.init_db()
+    crawler.init_crawler(settings.request_headers)
     settings.set_site_list(db_manager.read_all_site_name())
     
 
