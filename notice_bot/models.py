@@ -60,4 +60,8 @@ class Setting:
     test_guild_id:int
     test_channel_id:int
     request_headers:dict[str]
+    site_list:list[str]|None=None
     base_site:list[str]
+
+    def set_site_list(self, sites:list[str]):
+        self.site_list=sites

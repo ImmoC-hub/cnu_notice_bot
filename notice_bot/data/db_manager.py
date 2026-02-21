@@ -97,7 +97,7 @@ def subscribe(guild_id:int, site:str, subscription:bool)->str:
         else:
             return f"**{site}**의 공지를 구독 해제했습니다.\n이제부터 해당 사이트의 공지를 수신하지 않습니다."
 
-def change_channel(guild_id:int, site:str, channel_id:int):
+def set_channel(guild_id:int, site:str, channel_id:int):
     with session() as db:
         try:
             db.execute(
@@ -210,10 +210,20 @@ def read_base_channel(guild_id:int)->int|None:
 def change_base_channel(guild_id:int,channel_id:int)->str:
     with session() as db:
         try:
-            db.execute(update(User)
-                    .where(User.guild_id==guild_id)
-                    .values(channel_id=channel_id)
-                    )
+            current = db.scalar(
+                select(User.channel_id)
+                .where(User.guild_id==guild_id)
+                )
+            db.execute(
+                update(User)
+                .where(User.guild_id==guild_id)
+                .values(channel_id=channel_id)
+                )
+            db.execute(
+                update(Subscription)
+                .where(Subscription.channel_id==current)
+                .value(channel_id=channel_id)    
+                )
             db.commit()
             return "기본 채널을 변경했습니다."
         
@@ -263,7 +273,7 @@ def update_db_site_all():
             db.rollback()
             print(f"Site 리셋 중 오류: {exc}")
 
-def read_sites_name()->list[str]:
+def read_all_site_name()->list[str]:
     with session() as db:
         sites = list(db.scalars(select(Site.site)).all())
         return sites

@@ -2,14 +2,16 @@
 
 from data import crawler, db_manager
 from models import Site, Setting
+from config import settings
 
 def init_bot(setting:Setting):
 
     db_manager.init_db(setting.db_path)
     crawler.init_crawler(setting.request_headers)
+    settings.set_site_list(db_manager.read_all_site_name())
     
 
-def message(site:Site)->list[str]:
+def get_message(site:Site)->list[str]:
 
     current = crawler.get_current(site.url,site.list_key)
     new_notices = db_manager.get_new(site.url, current)

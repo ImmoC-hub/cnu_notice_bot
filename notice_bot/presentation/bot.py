@@ -18,7 +18,7 @@ class CNU_NOTICE_BOT(commands.Bot):
             return
         
         # 봇 공지 수신 여부 설정 : !공지 {site} {받기/안받기}
-        @self.command(name="공지", help="공지 수신 여부를 설정합니다. ex) !공지 (사이트) (받기/안받기)")
+        @self.command(name="공지", help="공지 수신 여부를 설정합니다. ex) !공지 (사이트 이름) (받기/안받기)")
         async def set_notice(ctx:commands.Context, site:str, action:str):
 
             if ctx.guild is None:
@@ -32,10 +32,10 @@ class CNU_NOTICE_BOT(commands.Bot):
             agree = True if action=="받기" else False
 
             if site == "전체":
-                await ctx.send(subscriptions_service.want_message(ctx.guild.id, agree))
+                await ctx.send(users_service.want_message(ctx.guild.id, agree))
                 return
-            elif site in site_list:
-                await ctx.send("올바른 사이트 명이 아닙니다. 목록 보기 -> !help")
+            elif site in settings.site_list:
+                await ctx.send(subscriptions_service.subscribe(ctx.guild.id, site, agree))
                 return 
             else:
                 await ctx.send("올바른 사이트 명이 아닙니다. 목록 보기 -> !help")
@@ -43,19 +43,28 @@ class CNU_NOTICE_BOT(commands.Bot):
 
         
         
-        # 메세지 수신 희망 채널 설정.(일괄 변경) : !공지 채널 {channel_id} 
-        @self.command(name="공지채널",help="공지를 임의의 채널에서 받도록 합니다.")
+        # 메세지 수신 희망 채널 설정.(일괄 변경) : !기본채널변경 #(채널명)
+        @self.command(name="기본채널변경",help="공지를 받는 기본 채널을 변경합니다.")
         async def move_channel(ctx:commands.Context, channel:discord.TextChannel):
             if ctx.guild is None:
                 await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
                 return
             
-            await ctx.send(users_service.set_channel(ctx.guild.id, channel.id))
+            await ctx.send(users_service.set_base_channel(ctx.guild.id, channel.id))
             return
-            
+        
 
-        # 공지 수신 리스트 보기 : !공지 정보
-        @self.command(name="공지정보",help="공지 수신과 관련된 정보를 표시합니다.(채널, 사이트 등)")
+        # 사이트 별 공지 수신 채널 설정.(개별 변경) : !개별채널변경 (사이트명) #(채널명)
+        async def set_channel(ctx:commands.Context, site:str, channel:discord.TextChannel):
+            if ctx.guild is None:
+                await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
+                return
+            
+            await ctx.send(subscriptions_service.set_channel(ctx.guild.id,site,channel.id)+channel)
+
+
+        # 공지 수신 리스트 보기 : !정보
+        @self.command(name="정보",help="사용자와 관련된 정보를 표시합니다.(채널, 사이트 등)")
         async def notice_info(ctx:commands.Context):
             if ctx.guild is None:
                 await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
@@ -63,6 +72,22 @@ class CNU_NOTICE_BOT(commands.Bot):
             
             await ctx.send(users_service.get_following(ctx.guild.id))
             return
+        
+        # 명령어 보기: !명령어
+        @self.command(name="명령어",help="사용가능한 명령어를 표시합니다.")
+        async def introduce(ctx:commands.Context):
+            sites = "',\t'".join(settings.site_list)
+            msg = (
+                "'''\n"
+                "**명령어 목록**\n"
+                "'!공지 전체 받기' / '!공지 전체 안받기'  ->  공지 수신 전체를 거부합니다.\n"
+                "'!공지 (사이트명) 받기' / !공지 (사이트명) 안받기 -> 특정 사이트의 공지 수신을 거부합니다.\n"
+                f"* 사이트 목록 : ['{sites}']\n"
+                "'!기본채널변경 #(채널명)'  ->  공지를 전달받는 기본 채널을 변경합니다.\n"
+                "'!개별채널변경 사이트명 #(채널명)' -> 사이트 별 공지를 전달받는 채널을 변경합니다.\n"
+                "'!정보' -> 사용자의 현재 서버 ID, 채널ID, 사이트 별 수신여부와 채널을 출력합니다.\n"
+                "'''"
+            )
 
     
     async def on_ready(self):
@@ -89,20 +114,20 @@ class CNU_NOTICE_BOT(commands.Bot):
         token = self.settings.discord_bot_token
         return super().run(token)
 
-
-    async def run_job_and_exit(self):
+    # 공지 기능. 하루 6시간 간격으로 작동해야함.
+    async def send_notice(self):
 
         try:
             print("크롤링을 시작합니다...")
             count = 0
-            for site in self.sites:
+            for site in settings.site_list:
                 
                 print(f"{count+1}번째 사이트의 크롤링 중입니다... (완료된 사이트: {count} 개)")
                 
-                messages = notices_service.message(site)
+                messages = notices_service.get_message(site)
                 if messages:
                     print(f"{len(messages)} 개의 공지사항을 불러왔습니다!")
-                    for channel_id in users_service.get_follower(site.site):
+                    for channel_id in users_service.get_followers(site):
                         channel = self.get_channel(channel_id) 
                         if channel is None: 
                             channel = await self.fetch_channel(channel_id)
