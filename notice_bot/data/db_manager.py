@@ -93,9 +93,9 @@ def subscribe(guild_id:int, site:str, subscription:bool)->str:
             print(f"subscribe() 중 오류 발생: {exc}")
             return f"**{site}** 의 구독 중 오류가 발생했습니다."
         if subscription:
-            return f"**{site}** 사이트를 구독했습니다.\n이제부터 해당 사이트의 공지를 수신합니다."
+            return f"**{site}**의 공지를 구독했습니다.\n이제부터 해당 사이트의 공지를 수신합니다."
         else:
-            return f"**{site}** 사이트를 구독 해제했습니다.\n이제부터 해당 사이트의 공지를 수신하지 않습니다."
+            return f"**{site}**의 공지를 구독 해제했습니다.\n이제부터 해당 사이트의 공지를 수신하지 않습니다."
 
 def change_channel(guild_id:int, site:str, channel_id:int):
     with session() as db:
@@ -109,8 +109,8 @@ def change_channel(guild_id:int, site:str, channel_id:int):
         except Exception as exc:
             db.rollback()
             print(f"change_channel() 중 오류 발생: {exc}")
-            return f"**{site}** 사이트의 수신 채널 변경 중 오류가 발생했습니다."
-        return f"**{site}** 사이트의 수신 채널을 변경했습니다.\n현재 채널 : "
+            return f"**{site}**의 공지 수신 채널 변경 중 오류가 발생했습니다."
+        return f"**{site}**의 공지 수신 채널을 변경했습니다.\n현재 채널 : "
 
 def get_subscribers_by_site(site:str)->list[Subscription]:
     with session() as db:
@@ -125,11 +125,16 @@ def get_sites_by_subscriber(guild_id:int)->list[Subscription]:
 
 # ==========User DB=================== 
 
-def read_all_users()->set[int]:
+def read_users_list()->set[int]:
     with session() as db:
         existing_users=set(db.scalars(select(User.guild_id)).all())
         return existing_users
 
+def read_user(guild_id:int)->User|None:
+    with session() as db:
+        user = db.select(User).where(User.guild_id==guild_id)
+        if user: return user
+        else : return None
 
 def create_user(guild_id:int,channel_id:int):
     with session() as db:
@@ -177,7 +182,7 @@ def delete_user(guild_id:int):
 
 def read_receive(guild_id:int)->bool|None:
     with session() as db:
-        return db.scalar(select(User.receive).where(User.guild_id==guild_id))
+        return db.scalar(select(User.agreement).where(User.guild_id==guild_id))
     
 
 def update_receive(guild_id:int, agreement:bool):
