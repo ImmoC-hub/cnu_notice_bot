@@ -189,7 +189,15 @@ class CNU_NOTICE_BOT(commands.Bot):
                             if channel is None: 
                                 channel = await self.fetch_channel(channel_id)
                             for message in messages:
-                                await channel.send(message)
+                                text = message[0]
+                                files= notices_service.byte_to_image(message[1])
+                                if len(message[1])==0:
+                                    await channel.send(text)
+                                elif len(message[1])==1:
+                                    await channel.send(text,file=files)
+                                else:
+                                    await channel.send(text,files=files)
+
                         except discord.Forbidden:
                             print(f"[권한없음] channel_id={channel_id}")
                         except discord.NotFound:

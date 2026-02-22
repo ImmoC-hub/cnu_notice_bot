@@ -2,6 +2,8 @@
 
 from data import crawler, db_manager
 from config import settings
+import io
+import discord
 
 def init_bot():
 
@@ -11,7 +13,7 @@ def init_bot():
     if not site_names: db_manager.reset_db_site()
     
 
-def get_message(site_name:str)->list[str]:
+def get_message(site_name:str)->list[tuple[str,list[bytes]|None]]:
 
     site = db_manager.read_site(site_name)
     current = crawler.get_current(site.url,site.list_key)
@@ -24,22 +26,33 @@ def get_message(site_name:str)->list[str]:
 
     messages = []
 
-    for new_one in new_notices:
+    for notice in new_notices:
             
-        content = crawler.get_content(new_one.url, site.content_key)
-        if len(content) > 1800:
-            content="본문이 너무 깁니다. URL을 눌러 확인해주세요."
+        notice = crawler.get_content(notice, site.content_key)
 
-        msg = (
-                f"**제목** : {new_one.title}\n"
-                f"**등록일** : {new_one.date}\n"
-                f"**URL** : {new_one.url}\n\n"
-                f"\n{content}"
-        )
-        
-        messages.append(msg)
+        messages.append(notice.to_message())
 
     return messages
 
-    
 
+def byte_to_image(data:list[bytes]|None):
+    if data==None: return None
+
+    imgs=[]
+    for d in data:
+        ext = _detect_image_ext_and_mime(d)
+        fp = io.BytesIO(d)
+        file = discord.File(fp=fp, filename=f"image{len(imgs)}.{ext}")
+        imgs.append(file)
+
+    if len(imgs)==1:
+        return imgs[0]
+    else:
+        return imgs
+
+def _detect_image_ext_and_mime(data: bytes) -> str:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):  # JPEG SOI
+        return "jpg"
+    raise ValueError("PNG/JPEG 바이트가 아닙니다.")

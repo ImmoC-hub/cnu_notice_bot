@@ -48,11 +48,12 @@ def get_current(list_url:str, list_key:str)->list[Notice]:
     return items
 
 
-def get_content(content_url:str, content_key:str)->str:
-    html = fetch_html(content_url)
+def get_content(notice:Notice, content_key:str)->Notice:
+    html = fetch_html(notice.url)
     frag = BeautifulSoup(html,"lxml")
 
     body = frag.select_one(content_key)
+    imgs = []
 
     # 1) 불필요 태그 제거
     for t in body.select("script, noscript"):
@@ -66,10 +67,25 @@ def get_content(content_url:str, content_key:str)->str:
         txt = t.get_text(" ", strip=True)
         t.replace_with(f"\n# {txt}\n")
 
-    for t in body.select("src, table"):
-        t.replace_with("\n(현재 버전은 표/이미지를 지원하지 않습니다.)\n")
+    for t in body.select("img"):
+        src = t.get("src")
+        img_url=urljoin(notice.url,src)
+        img = get_image(img_url)
+        imgs.append(img)
+
+    for t in body.select("table"):
+        t.decompose()
 
     if body:
         content = body.get_text(" \n",strip=True)
 
-    return content
+    notice.content=content
+    if imgs : notice.images=imgs
+
+    return notice
+
+
+def get_image(image_url:str):
+    response = requests.get(image_url,headers=settings.request_headers, timeout = 15)
+    response.raise_for_status()
+    return response.content
