@@ -123,16 +123,11 @@ class CNU_NOTICE_BOT(commands.Bot):
             time(18, 0, tzinfo=KST),
         ])
     async def run_jobs(self):
-            # ✅ 여기 들어가는 함수가 매일 해당 시각에 실행됩니다
-            await self.do_work()
+            await self.send_notice()
 
     @run_jobs.before_loop
     async def before_run_jobs(self):
-            # 봇 로그인/준비 완료까지 대기 (중요)
             await self.wait_until_ready()
-
-    async def do_work(self):
-            await self.send_notice()
     
     
     async def on_ready(self):
@@ -140,6 +135,7 @@ class CNU_NOTICE_BOT(commands.Bot):
         self.ids={g.id for g in self.guilds}
     
     async def on_guild_join(self, guild:discord.Guild):
+
         # 봇이 메시지 보낼 수 있는 첫 텍스트 채널 찾기
         channel_id = None
         me = guild.me
@@ -173,7 +169,7 @@ class CNU_NOTICE_BOT(commands.Bot):
         token = settings.discord_bot_token
         return super().run(token)
 
-    # 공지 기능. 하루 6시간 간격으로 작동해야함.
+    # 공지 기능. 매일 일정 시간마다 작동해야함.
     async def send_notice(self):
 
         try:

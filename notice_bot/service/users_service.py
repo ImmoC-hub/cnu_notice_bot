@@ -46,8 +46,8 @@ def get_following(guild_id:int)->str:
     for subscription in subscriptions:
         msg += (
             f"**{subscription.site_name}**"
-            f"\n\t\t- 수신 채널 ID : {subscription.channel_id}"
-            f"\n\t\t- 수신 여부 : {subscription.enabled}\n\n"
+            f"\n- 수신 채널 ID : {subscription.channel_id}"
+            f"\n- 수신 여부 : {subscription.enabled}\n\n"
         )
 
     return msg
