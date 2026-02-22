@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship,reconstructor
 from sqlalchemy import String, BigInteger, Boolean, ForeignKey
-
 
 class Base(DeclarativeBase):
     pass
@@ -11,11 +10,47 @@ class Base(DeclarativeBase):
 
 class Notice(Base):
     __tablename__ = "notices"
-    site_url: Mapped[str] = mapped_column(String, primary_key=True)
-    url: Mapped[str] = mapped_column(String, primary_key=True)
+    url: Mapped[str] = mapped_column(String, primary_key=True) # list_url+notice_url 합쳐서 만드므로 고유함.
+    site_url: Mapped[str] = mapped_column(String, nullable=False) # 공지의 소속 확인 위한 필드.
     title: Mapped[str] = mapped_column(String, nullable=False)
     date: Mapped[str] = mapped_column(String, nullable=False)
+    scraps : Mapped[list["Scrap"]] = relationship(
+        "Scrap",
+        back_populates="notice",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        )
+    content: str|None
+    images: list[bytes]|None
+    files: list[bytes]|None
 
+    @reconstructor
+    def init_on_load(self):
+        self.content = None
+        self.images = None
+        self.files = None
+
+    def to_message(self)->tuple[str,list[bytes]|None]:
+        
+        content = self.content or ""
+        if len(content) > 1800:
+            content="본문이 너무 깁니다. URL을 눌러 확인해주세요."
+
+        msg = (
+                f"**제목** : {self.title}\n"
+                f"**등록일** : {self.date}\n"
+                f"**URL** : {self.url}\n\n"
+                f"\n{content}"
+        )
+
+        attachments: list[bytes] = []
+
+        if self.images:
+            attachments.extend(self.images)
+        if self.files:
+            attachments.extend(self.files)
+
+        return msg, (attachments if attachments else None)
 
 class User(Base):
     __tablename__ = "users"
@@ -29,6 +64,13 @@ class User(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+    scraps : Mapped[list["Scrap"]] = relationship(
+        "Scrap",
+        back_populates="user",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        )
 
 
 class Site(Base):
@@ -69,6 +111,23 @@ class Subscription(Base):
     user: Mapped["User"] = relationship("User", back_populates="subscriptions")
     site: Mapped["Site"] = relationship("Site", back_populates="subscriptions")
 
+class Scrap(Base):
+    __tablename__="scraps"
+    
+    guild_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.guild_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    url: Mapped[str] = mapped_column(   # ✅ 컬럼 이름 변경(충돌 방지)
+        String,
+        ForeignKey("notices.url", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    user: Mapped["User"] = relationship("User", back_populates="scraps")
+    notice: Mapped["Notice"] = relationship("Notice", back_populates="scraps")
+
 
 @dataclass
 class Setting:
@@ -83,3 +142,4 @@ class Setting:
 
     def set_site_list(self, sites: list[str]):
         self.site_list = sites
+
