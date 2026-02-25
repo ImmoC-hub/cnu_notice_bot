@@ -1,142 +1,189 @@
+from __future__ import annotations
+
 import discord
 from discord.ext import commands, tasks
+from discord import app_commands
 from datetime import time
 import zoneinfo
+
 from service import users_service, notices_service, subscriptions_service
 from config import settings
 
 KST = zoneinfo.ZoneInfo("Asia/Seoul")
 
+
 class CNU_NOTICE_BOT(commands.Bot):
     def __init__(self):
         intents = discord.Intents.default()
-        intents.message_content = True
-        self.ids:set[int]
-        super().__init__(command_prefix="!",intents = intents)
+        intents.message_content = True  # 슬래시만 쓸거면 없어도 되지만, 기존 프리픽스 에러처리 남겨두려면 OK
+        super().__init__(command_prefix="!", intents=intents)
+
+        self.ids: set[int] = set()
 
     async def setup_hook(self):
+        # 1) 서비스 초기화
         try:
             notices_service.init_bot()
         except Exception as exc:
             print(f"DB 세팅을 실패했습니다.\n오류 메세지 : {exc}")
             return
-        
-        # 봇 공지 수신 여부 설정 : !공지 {site} {받기/안받기}
-        @self.command(name="공지", help="공지 수신 여부를 설정합니다. ex) !공지 (사이트 이름) (받기/안받기)")
-        async def set_notice(ctx:commands.Context, site_name:str, action:str):
 
-            if ctx.guild is None:
-                await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
-                return
-            
-            if not action in ("받기","안받기"):
-                await ctx.send("사용법: `!공지 {site_name} {받기/안받기}`\n예: `!공지 컴인_학사공지 받기`")
-                return
-            
-            agree = True if action=="받기" else False
+        # 2) 유틸 함수들 (setup_hook 내부에서 커맨드 핸들러가 쓸 수 있게 클로저로 둠)
+        async def _send(interaction: discord.Interaction, content: str, *, ephemeral: bool = False):
+            if interaction.response.is_done():
+                await interaction.followup.send(content, ephemeral=ephemeral)
+            else:
+                await interaction.response.send_message(content, ephemeral=ephemeral)
+
+        async def site_autocomplete(interaction: discord.Interaction, current: str):
+            candidates = ["전체"] + list(settings.site_list)
+            cur = (current or "").lower()
+            matched = [s for s in candidates if cur in s.lower()]
+            return [app_commands.Choice(name=s, value=s) for s in matched[:25]]
+
+        # 3) /공지
+        @self.tree.command(name="공지", description="공지 수신 여부를 설정합니다.")
+        @app_commands.describe(site_name="사이트 이름(또는 전체)", action="받기/안받기")
+        @app_commands.choices(action=[
+            app_commands.Choice(name="받기", value="받기"),
+            app_commands.Choice(name="안받기", value="안받기"),
+        ])
+        @app_commands.guild_only()
+        async def notice_cmd(
+            interaction: discord.Interaction,
+            site_name: str,
+            action: app_commands.Choice[str],
+        ):
+            agree = (action.value == "받기")
 
             if site_name == "전체":
-                await ctx.send(users_service.want_message(ctx.guild.id, agree))
+                msg = users_service.want_message(interaction.guild_id, agree)
+                await _send(interaction, msg)
                 return
-            elif site_name in settings.site_list:
-                await ctx.send(subscriptions_service.subscribe(ctx.guild.id, site_name, agree))
-                return 
-            else:
-                await ctx.send("올바른 사이트 명이 아닙니다. 목록 보기 -> !help")
-                return 
 
-        
-        
-        # 메세지 수신 희망 채널 설정.(일괄 변경) : !기본채널변경 #(채널명)
-        @self.command(name="기본채널변경",help="공지를 받는 기본 채널을 변경합니다.")
-        async def move_channel(ctx:commands.Context, channel:discord.TextChannel):
-            if ctx.guild is None:
-                await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
+            if site_name in settings.site_list:
+                msg = subscriptions_service.subscribe(interaction.guild_id, site_name, agree)
+                await _send(interaction, msg)
                 return
-            
-            await ctx.send(users_service.set_base_channel(ctx.guild.id, channel.id))
-            return
-        
 
-        # 사이트 별 공지 수신 채널 설정.(개별 변경) : !개별채널변경 (사이트명) #(채널명)
-        @self.command(name="개별채널변경", help="사이트 별로, 공지를 받을 채널을 설정합니다.")
-        async def set_channel(ctx:commands.Context, site_name:str, channel:discord.TextChannel):
-            if ctx.guild is None:
-                await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
+            await _send(interaction, "올바른 사이트 명이 아닙니다. `/명령어`에서 목록을 확인해주세요.", ephemeral=True)
+
+        @notice_cmd.autocomplete("site_name")
+        async def notice_site_autocomplete(interaction: discord.Interaction, current: str):
+            return await site_autocomplete(interaction, current)
+
+        # 4) /기본채널변경
+        @self.tree.command(name="기본채널변경", description="공지를 받는 기본 채널을 변경합니다.")
+        @app_commands.describe(channel="기본으로 공지를 받을 채널")
+        @app_commands.guild_only()
+        async def base_channel_cmd(interaction: discord.Interaction, channel: discord.TextChannel):
+            msg = users_service.set_base_channel(interaction.guild_id, channel.id)
+            await _send(interaction, f"{msg}\n설정 채널: {channel.mention}")
+
+        # 5) /개별채널변경
+        @self.tree.command(name="개별채널변경", description="사이트 별로 공지를 받을 채널을 설정합니다.")
+        @app_commands.describe(site_name="사이트 이름", channel="해당 사이트 공지를 받을 채널")
+        @app_commands.guild_only()
+        async def site_channel_cmd(interaction: discord.Interaction, site_name: str, channel: discord.TextChannel):
+            if site_name not in settings.site_list:
+                await _send(interaction, "올바른 사이트 명이 아닙니다. `/명령어`에서 목록을 확인해주세요.", ephemeral=True)
                 return
-            msg = subscriptions_service.set_channel(ctx.guild.id, site_name, channel.id)
-            await ctx.send(f"{msg}\n설정 채널: {channel.mention}")
 
+            msg = subscriptions_service.set_channel(interaction.guild_id, site_name, channel.id)
+            await _send(interaction, f"{msg}\n설정 채널: {channel.mention}")
 
-        # 공지 수신 리스트 보기 : !사용자정보
-        @self.command(name="사용자정보",help="사용자의 현재 서버 ID, 채널ID, 사이트 별 수신여부와 채널을 출력합니다.")
-        async def notice_info(ctx:commands.Context):
-            if ctx.guild is None:
-                await ctx.send("서버에서만 사용할 수 있는 명령어입니다.")
-                return
-            
-            await ctx.send(users_service.get_following(ctx.guild.id))
-            return
-        
-        # 서버 입장 시 자동 등록이 제대로 안된 경우의 수동 등록 : !사용자등록
-        @self.command(name="사용자등록",help="자동 등록이 되지 않은 경우, 사용자를 수동등록합니다.")
-        async def registeration(ctx:commands.Context):
-            channel_id = None
-            guild=ctx.guild
+        @site_channel_cmd.autocomplete("site_name")
+        async def site_channel_site_autocomplete(interaction: discord.Interaction, current: str):
+            return await site_autocomplete(interaction, current)
+
+        # 6) /사용자정보
+        @self.tree.command(name="사용자정보", description="서버 ID, 채널ID, 사이트 별 수신 여부와 채널을 출력합니다.")
+        @app_commands.guild_only()
+        async def user_info_cmd(interaction: discord.Interaction):
+            msg = users_service.get_following(interaction.guild_id)
+            await _send(interaction, msg, ephemeral=True)
+
+        # 7) /사용자등록
+        @self.tree.command(name="사용자등록", description="자동 등록이 안 된 경우 수동 등록합니다.")
+        @app_commands.guild_only()
+        async def register_cmd(interaction: discord.Interaction):
+            guild = interaction.guild
             me = guild.me
+            channel_id = None
+
             if me:
                 for ch in guild.text_channels:
                     perms = ch.permissions_for(me)
                     if perms.view_channel and perms.send_messages:
                         channel_id = ch.id
                         break
+
             if channel_id is None:
-                print("보낼 수 있는 채널을 찾지 못했습니다. 권한을 확인해주세요.")
+                await _send(interaction, "보낼 수 있는 채널을 찾지 못했습니다. 봇 권한을 확인해주세요.", ephemeral=True)
                 return
-            msg = users_service.add_user(guild.id,channel_id)
-            await ctx.send(msg)
-            return 
-        
-        # 명령어 보기: !명령어
-        @self.command(name="명령어",help="사용가능한 명령어를 표시합니다.")
-        async def introduce(ctx:commands.Context):
-            sites = "\n\t\t\t-".join(settings.site_list)
-            msg = (
-                "\n**명령어 목록**\n\n"
-                "**!공지 전체 받기** / **!공지 전체 안받기**  \n\t\t\t-->  공지 수신 전체를 거부합니다.\n"
-                "**!공지 (사이트명) 받기** / **!공지 (사이트명) 안받기** \n\t\t\t--> 특정 사이트의 공지 수신을 거부합니다.\n"
-                f"** 사이트 목록 ** : \n```\n\t\t\t-{sites}```\n"
-                "**!기본채널변경 #(채널명)** \n\t\t\t-->  공지를 전달받는 기본 채널을 변경합니다.\n"
-                "**!개별채널변경 사이트명 #(채널명)** \n\t\t\t--> 사이트 별 공지를 전달받는 채널을 변경합니다.\n"
-                "**!사용자정보** \n\t\t\t--> 사용자의 현재 서버 ID, 채널ID, 사이트 별 수신여부와 채널을 출력합니다.\n"
-                "**!사용자등록** \n\t\t\t--> 서버 입장 시 진행되는 자동 등록에 오류가 발생한 경우, 이를 수동으로 진행합니다.\n"
-                )
-            await ctx.send(msg)
-            return
 
-        self.run_jobs.start()
+            msg = users_service.add_user(guild.id, channel_id)
+            await _send(interaction, msg)
 
-    @tasks.loop(time=[
-            time(9, 0, tzinfo=KST),
-            time(12, 0, tzinfo=KST),
-            time(15, 0, tzinfo=KST),
-            time(18, 0, tzinfo=KST),
-        ])
-    async def run_jobs(self):
+        # 8) /공지발송
+        @self.tree.command(name="공지발송", description="공지를 수동으로 발송합니다. (테스트 서버 전용)")
+        @app_commands.guild_only()
+        async def manual_notice_cmd(interaction: discord.Interaction):
+            if interaction.guild_id != settings.test_guild_id:
+                await _send(interaction, "관리자 권한이 없습니다.", ephemeral=True)
+                return
+
+            await interaction.response.defer(thinking=True)
             await self.send_notice()
+            await interaction.followup.send("공지를 수동으로 발송했습니다.")
+
+        # 9) /명령어
+        @self.tree.command(name="명령어", description="사용 가능한 명령어를 표시합니다.")
+        async def help_cmd(interaction: discord.Interaction):
+            sites = "\n- ".join(settings.site_list)
+            msg = (
+                "**명령어 목록**\n\n"
+                "**/공지**: 공지 수신 여부 설정\n"
+                " - 예: `/공지 site_name:전체 action:안받기`\n"
+                " - 예: `/공지 site_name:컴인_학사공지 action:받기`\n\n"
+                "**사이트 목록**\n"
+                f"```- {sites}```\n"
+                "**/기본채널변경**: 공지를 전달받는 기본 채널 변경\n"
+                "**/개별채널변경**: 사이트 별 공지를 받을 채널 설정\n"
+                "**/사용자정보**: 현재 서버 설정/수신 정보 출력\n"
+                "**/사용자등록**: 자동 등록 실패 시 수동 등록\n"
+                "**/공지발송**: 수동 발송(테스트 서버)\n"
+            )
+            await _send(interaction, msg, ephemeral=True)
+
+        # 10) sync: 개발 중엔 길드 싱크(즉시 반영) 강추
+        await self.tree.sync()
+        # 운영으로 전역 등록할 거면 아래 사용(반영 지연 가능)
+        # await self.tree.sync()
+
+    # ======= 스케줄러 =======
+    @tasks.loop(time=[
+        time(9, 0, tzinfo=KST),
+        time(12, 0, tzinfo=KST),
+        time(15, 0, tzinfo=KST),
+        time(18, 0, tzinfo=KST),
+    ])
+    async def run_jobs(self):
+        await self.send_notice()
 
     @run_jobs.before_loop
     async def before_run_jobs(self):
-            await self.wait_until_ready()
-    
-    
+        await self.wait_until_ready()
+
     async def on_ready(self):
         print(f"Logged in as {self.user}\n노티스봇 가동!")
-        self.ids={g.id for g in self.guilds}
-    
-    async def on_guild_join(self, guild:discord.Guild):
+        self.ids = {g.id for g in self.guilds}
 
-        # 봇이 메시지 보낼 수 있는 첫 텍스트 채널 찾기
+        # ✅ /명령어를 쳐야 시작되는 문제 방지: 여기서 시작
+        if not self.run_jobs.is_running():
+            self.run_jobs.start()
+
+    async def on_guild_join(self, guild: discord.Guild):
         channel_id = None
         me = guild.me
         if me:
@@ -148,66 +195,95 @@ class CNU_NOTICE_BOT(commands.Bot):
         if channel_id is None:
             print("보낼 수 있는 채널을 찾지 못했습니다. 권한을 확인해주세요.")
             return
-        users_service.add_user(guild.id,channel_id)
+
+        users_service.add_user(guild.id, channel_id)
         print(f"서버(id:{guild.id})에 입장합니다.\n기본 채널id:{channel_id}")
-        channel = self.get_channel(channel_id) 
-        if channel is None: 
-            channel = await self.fetch_channel(channel_id)
+
+        channel = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
         msg = (
             "안녕하세요! 충남대 컴퓨터인공지능학부 공지봇 입니다.\n"
             "매일 9시,12시,15시,18시에 알림을 확인해 메세지를 보내드립니다.\n"
-            "'!명령어'를 통해 명령어를 확인하실 수 있습니다."
+            "`/명령어`를 통해 명령어를 확인하실 수 있습니다."
         )
         await channel.send(msg)
 
-
-    async def on_guild_remove(self, guild:discord.Guild):
+    async def on_guild_remove(self, guild: discord.Guild):
         users_service.erase_user(guild.id)
 
-
     def run(self):
-        token = settings.discord_bot_token
-        return super().run(token)
+        return super().run(settings.discord_bot_token)
 
-    # 공지 기능. 매일 일정 시간마다 작동해야함.
+    # ======= 공지 발송 =======
     async def send_notice(self):
-
         try:
             print("크롤링을 시작합니다...")
-            count = 0
-            for site_name in settings.site_list:
-                
-                print(f"{count+1}번째 사이트의 크롤링 중입니다... (완료된 사이트: {count} 개)")
-                
-                messages = notices_service.get_message(site_name)
-                if messages:
-                    print(f"{len(messages)} 개의 공지사항을 불러왔습니다!")
-                    for channel_id in users_service.get_followers(site_name):
-                        try:
-                            if channel_id is None: continue
-                            channel = self.get_channel(channel_id) 
-                            if channel is None: 
-                                channel = await self.fetch_channel(channel_id)
-                            for message in messages:
-                                text = message[0]
-                                files= notices_service.byte_to_image(message[1])
-                                if len(message[1])==0:
-                                    await channel.send(text)
-                                elif len(message[1])==1:
-                                    await channel.send(text,file=files)
-                                else:
-                                    await channel.send(text,files=files)
+            if not settings.site_list:
+                raise Exception("site_list 비었음")
 
-                        except discord.Forbidden:
-                            print(f"[권한없음] channel_id={channel_id}")
-                        except discord.NotFound:
-                            print(f"[채널없음] channel_id={channel_id}")
-                        except discord.HTTPException as e:
-                            print(f"[전송실패] channel_id={channel_id} err={e}")
-                count+=1
-        
+            for i in range(len(settings.site_list)):
+                site_name = settings.site_list[i]
+                print(f"{i+1}번째 사이트 크롤링 중...")
+                try:
+                    notices = notices_service.get_message(site_name)
+                except Exception as exc:
+                    print(f"공지 메세지 가져오는 중 오류 발생!\n에러메세지:{exc}")
+                if not notices:
+                    continue
+
+                follower_channel_ids = subscriptions_service.get_followers(site_name)
+                for channel_id in follower_channel_ids:
+                    if channel_id is None:
+                        print("channel_id is Empty!")
+                        continue
+                    try:
+                        channel = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
+
+                        for notice in notices:
+                            msg = notice.to_message()
+
+                            # ⚠️ files 구성은 "discord.File 객체 리스트"가 되어야 합니다.
+                            # notices_service.byte_to_image(...)가 File을 반환한다는 가정
+                            files: list[discord.File] = []
+                            for img in notice.images:
+                                if img:
+                                    # byte_to_image가 list를 반환이면 extend, 단일 File 반환이면 append
+                                    f = notices_service.byte_to_image(img)
+                                    if isinstance(f, list):
+                                        files.extend(f)
+                                    else:
+                                        files.append(f)
+
+                            if not files:
+                                await channel.send(msg)
+                            elif len(files) == 1:
+                                await channel.send(msg, file=files[0])
+                            else:
+                                await channel.send(msg, files=files)
+
+                    except discord.Forbidden:
+                        print(f"[권한없음] channel_id={channel_id}")
+                    except discord.NotFound:
+                        print(f"[채널없음] channel_id={channel_id}")
+                    except discord.HTTPException as e:
+                        print(f"[전송실패] channel_id={channel_id} err={e}")
+
+            print("공지 발송이 완료되었습니다!")
         except Exception as exc:
             print(f"예외 발생!! 사유 : {exc}")
 
-        finally:
-            print("새로운 공지의 발송이 완료되었습니다!")
+    # (선택) 프리픽스(!) 에러 핸들러는 슬래시에 영향 없음
+    async def on_command_error(self, ctx: commands.Context, error: Exception):
+        if isinstance(error, commands.CommandNotFound):
+            raw = ctx.message.content.strip()
+            await ctx.send(
+                f"알 수 없는 명령어입니다: `{raw}`\n"
+                f"`!help`로 사용 가능한 명령어를 확인해 주세요."
+            )
+            return
+        if isinstance(error, commands.MissingRequiredArgument):
+            await ctx.send(f"인자가 부족합니다. 사용법: `{ctx.prefix}{ctx.command} {ctx.command.signature}`")
+            return
+        if isinstance(error, commands.BadArgument):
+            await ctx.send("인자 형식이 올바르지 않습니다. `!help`로 사용법을 확인해 주세요.")
+            return
+        raise error

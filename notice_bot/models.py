@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship,reconstructor
 from sqlalchemy import String, BigInteger, Boolean, ForeignKey
+from typing import ClassVar
 
 class Base(DeclarativeBase):
     pass
@@ -20,10 +21,9 @@ class Notice(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
         )
-    content: str|None
-    images: list[bytes]|None
-    files: list[bytes]|None
-
+    content: ClassVar[str] = ""
+    images: ClassVar[list[bytes]] = []
+    files: ClassVar[list[bytes]] = []
     @reconstructor
     def init_on_load(self):
         self.content = None
@@ -43,14 +43,7 @@ class Notice(Base):
                 f"\n{content}"
         )
 
-        attachments: list[bytes] = []
-
-        if self.images:
-            attachments.extend(self.images)
-        if self.files:
-            attachments.extend(self.files)
-
-        return msg, (attachments if attachments else None)
+        return msg
 
 class User(Base):
     __tablename__ = "users"

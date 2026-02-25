@@ -39,13 +39,13 @@
         },
         {
             "site_name":"학생생활관_입주퇴거",
-            "url":"https://computer.cnu.ac.kr/computer/notice/bachelor.do",
+            "url":"https://dorm.cnu.ac.kr/_prog/_board/?code=sub05_0501&site_dvs_cd=kr&menu_dvs_cd=030101",
             "list_date_key":".date",
             "content_body_key":".board_viewDetail"
         },
         {
             "site_name":"학생생활관_일반",
-            "url":"https://computer.cnu.ac.kr/computer/notice/bachelor.do",
+            "url":"https://dorm.cnu.ac.kr/_prog/_board/?code=sub03_0301&site_dvs_cd=kr&menu_dvs_cd=0302",
             "list_date_key":".date",
             "content_body_key":".board_viewDetail"
         }

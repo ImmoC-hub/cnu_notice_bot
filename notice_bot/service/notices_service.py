@@ -4,19 +4,22 @@ from data import crawler, db_manager
 from config import settings
 import io
 import discord
+from models import Notice
 
 def init_bot():
 
     db_manager.init_db()
-    settings.set_site_list(db_manager.read_all_site_name())
     site_names=db_manager.read_all_site_name()
-    if not site_names: db_manager.reset_db_site()
+    if not site_names: 
+        db_manager.reset_db_site()
+        site_names=db_manager.read_all_site_name()
+    settings.set_site_list(site_names)
     
 
-def get_message(site_name:str)->list[tuple[str,list[bytes]|None]]:
+def get_message(site_name:str)->list[Notice]:
 
     site = db_manager.read_site(site_name)
-    current = crawler.get_current(site.url,site.list_key)
+    current = crawler.get_current(site.url,site.list_date_key)
     new_notices = db_manager.get_new(site.url, current)
 
     if not new_notices:
@@ -24,35 +27,49 @@ def get_message(site_name:str)->list[tuple[str,list[bytes]|None]]:
 
     new_notices.sort(key=lambda x: x.date)
 
-    messages = []
+    for i, notice in enumerate(new_notices):
+        new_notices[i] = crawler.get_content(notice, site.content_body_key)
 
-    for notice in new_notices:
-            
-        notice = crawler.get_content(notice, site.content_key)
-
-        messages.append(notice.to_message())
-
-    return messages
+    return new_notices
 
 
-def byte_to_image(data:list[bytes]|None):
-    if data==None: return None
+from typing import Iterable, Union
 
-    imgs=[]
-    for d in data:
-        ext = _detect_image_ext_and_mime(d)
-        fp = io.BytesIO(d)
-        file = discord.File(fp=fp, filename=f"image{len(imgs)}.{ext}")
-        imgs.append(file)
+BytesLike = Union[bytes, bytearray]
 
-    if len(imgs)==1:
-        return imgs[0]
+def byte_to_image(data: Union[BytesLike, Iterable[BytesLike], None]) -> list[discord.File]:
+    if data is None:
+        print("data is None")
+        return []
+
+    # ✅ bytes/bytearray 하나만 들어온 경우 -> 리스트로 감싸기
+    if isinstance(data, (bytes, bytearray)):
+        data_iter = [data]
     else:
-        return imgs
+        data_iter = data
 
-def _detect_image_ext_and_mime(data: bytes) -> str:
+    imgs: list[discord.File] = []
+    for d in data_iter:
+        if d is None:
+            continue
+        if not isinstance(d, (bytes, bytearray)):
+            print(f"[byte_to_image] bytes가 아닌 값이 들어왔습니다: {type(d)} / value={repr(d)[:80]}")
+            continue
+
+        ext = _detect_image_ext(d)
+        fp = io.BytesIO(d)
+        imgs.append(discord.File(fp=fp, filename=f"image{len(imgs)}.{ext}"))
+
+    return imgs
+
+
+def _detect_image_ext(data: bytes | bytearray) -> str:
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "png"
-    if data.startswith(b"\xff\xd8\xff"):  # JPEG SOI
+    if data.startswith(b"\xff\xd8\xff"):
         return "jpg"
-    raise ValueError("PNG/JPEG 바이트가 아닙니다.")
+    if data.startswith(b"GIF87a") or data.startswith(b"GIF89a"):
+        return "gif"
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return "webp"
+    raise ValueError("지원하지 않는 이미지 형식입니다(PNG/JPG/GIF/WEBP만).")

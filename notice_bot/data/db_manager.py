@@ -40,6 +40,8 @@ def reset_db_notice():
 
 def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
+    if current == None:
+        pritn("1페이지를 불러오지 못했습니다.")
     current_by_title = {n.title:n for n in current}
     current_titles = set(current_by_title.keys())
 
@@ -97,6 +99,13 @@ def subscribe(guild_id:int, site_name:str, enabled:bool)->str:
             return f"**{site_name}**의 공지를 구독했습니다.\n이제부터 해당 사이트의 공지를 수신합니다."
         else:
             return f"**{site_name}**의 공지를 구독 해제했습니다.\n이제부터 해당 사이트의 공지를 수신하지 않습니다."
+
+
+def read_subscription(guild_id:int, site_name:str):
+    stmt = select(Subscription).where(Subscription.guild_id==guild_id).where(Subscription.site_name==site_name)
+    with session() as db:
+        sub = db.scalars(stmt).one_or_none()
+        return sub
 
 def set_channel(guild_id:int, site_name:str, channel_id:int):
     with session() as db:
