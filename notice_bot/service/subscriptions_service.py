@@ -5,9 +5,9 @@ def subscribe(guild_id:int, site_name:str, enabled:bool)->str:
     site_list = db_manager.read_all_site_name()
     if not site_name in site_list:
         return "잘못된 웹사이트 명입니다."
-    user = db_manager.read_subscription(guild_id, site_name)
+    guild = db_manager.read_subscription(guild_id, site_name)
     
-    if not user:
+    if not guild:
         return "등록된 유저가 아닙니다. 먼저 /등록 같은 명령으로 등록해 주세요."
 
     return db_manager.subscribe(guild_id,site_name,enabled)

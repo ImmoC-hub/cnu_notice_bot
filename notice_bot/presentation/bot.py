@@ -6,7 +6,8 @@ from discord import app_commands
 from datetime import time
 import zoneinfo
 
-from service import users_service, notices_service, subscriptions_service
+from notice_bot.service import guilds_service
+from service import notices_service, subscriptions_service
 from config import settings
 
 KST = zoneinfo.ZoneInfo("Asia/Seoul")
@@ -57,7 +58,7 @@ class CNU_NOTICE_BOT(commands.Bot):
             agree = (action.value == "받기")
 
             if site_name == "전체":
-                msg = users_service.want_message(interaction.guild_id, agree)
+                msg = guilds_service.want_message(interaction.guild_id, agree)
                 await _send(interaction, msg)
                 return
 
@@ -77,7 +78,7 @@ class CNU_NOTICE_BOT(commands.Bot):
         @app_commands.describe(channel="기본으로 공지를 받을 채널")
         @app_commands.guild_only()
         async def base_channel_cmd(interaction: discord.Interaction, channel: discord.TextChannel):
-            msg = users_service.set_base_channel(interaction.guild_id, channel.id)
+            msg = guilds_service.set_base_channel(interaction.guild_id, channel.id)
             await _send(interaction, f"{msg}\n설정 채널: {channel.mention}")
 
         # 5) /개별채널변경
@@ -99,8 +100,8 @@ class CNU_NOTICE_BOT(commands.Bot):
         # 6) /사용자정보
         @self.tree.command(name="사용자정보", description="서버 ID, 채널ID, 사이트 별 수신 여부와 채널을 출력합니다.")
         @app_commands.guild_only()
-        async def user_info_cmd(interaction: discord.Interaction):
-            msg = users_service.get_following(interaction.guild_id)
+        async def guild_info_cmd(interaction: discord.Interaction):
+            msg = guilds_service.get_following(interaction.guild_id)
             await _send(interaction, msg, ephemeral=True)
 
         # 7) /사용자등록
@@ -122,7 +123,7 @@ class CNU_NOTICE_BOT(commands.Bot):
                 await _send(interaction, "보낼 수 있는 채널을 찾지 못했습니다. 봇 권한을 확인해주세요.", ephemeral=True)
                 return
 
-            msg = users_service.add_user(guild.id, channel_id)
+            msg = guilds_service.add_guild(guild.id, channel_id)
             await _send(interaction, msg)
 
         # 8) /공지발송
@@ -196,7 +197,7 @@ class CNU_NOTICE_BOT(commands.Bot):
             print("보낼 수 있는 채널을 찾지 못했습니다. 권한을 확인해주세요.")
             return
 
-        users_service.add_user(guild.id, channel_id)
+        guilds_service.add_guild(guild.id, channel_id)
         print(f"서버(id:{guild.id})에 입장합니다.\n기본 채널id:{channel_id}")
 
         channel = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
@@ -208,7 +209,7 @@ class CNU_NOTICE_BOT(commands.Bot):
         await channel.send(msg)
 
     async def on_guild_remove(self, guild: discord.Guild):
-        users_service.erase_user(guild.id)
+        guilds_service.erase_guild(guild.id)
 
     def run(self):
         return super().run(settings.discord_bot_token)

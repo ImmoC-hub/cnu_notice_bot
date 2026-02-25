@@ -144,20 +144,20 @@ def get_sites_by_subscriber(guild_id:int)->list[Subscription]:
 
 # ==========User DB=================== 
 
-def read_users_list()->set[int]:
+def read_guilds_list()->set[int]:
     with session() as db:
-        existing_users=set(db.scalars(select(User.guild_id)).all())
-        return existing_users
+        existing_guilds=set(db.scalars(select(User.guild_id)).all())
+        return existing_guilds
 
-def read_user(guild_id:int)->User|None:
+def read_guild(guild_id:int)->User|None:
     with session() as db:
         stmt = select(User).where(User.guild_id==guild_id)
-        user = db.scalars(stmt).one_or_none()
-        if user: return user
+        guild = db.scalars(stmt).one_or_none()
+        if guild: return guild
         else : return None
 
-def create_user(guild_id:int,channel_id:int)->str:
-    stmt_user = insert(User).values(
+def create_guild(guild_id:int,channel_id:int)->str:
+    stmt_guild = insert(User).values(
         guild_id=guild_id,
         channel_id=channel_id,
         agreement=True
@@ -165,7 +165,7 @@ def create_user(guild_id:int,channel_id:int)->str:
 
     with session() as db:
         try:
-            db.execute(stmt_user)
+            db.execute(stmt_guild)
             site_list = list(db.scalars(select(Site.site_name)).all())
             for site_name in site_list:
                 if site_name in settings.base_site:
@@ -192,7 +192,7 @@ def create_user(guild_id:int,channel_id:int)->str:
             print(f"유저 추가 중 오류 발생! : {exc}")
             return "등록에 실패했습니다."
 
-def delete_user(guild_id:int):
+def delete_guild(guild_id:int):
     with session() as db:
         try:    
             db.execute(delete(User).where(User.guild_id==guild_id))

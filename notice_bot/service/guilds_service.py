@@ -1,12 +1,12 @@
 from data import db_manager
 from config import settings
 
-def add_user(guild_id:int,channel_id:int)->str:
-    return db_manager.create_user(guild_id,channel_id)
+def add_guild(guild_id:int,channel_id:int)->str:
+    return db_manager.create_guild(guild_id,channel_id)
 
 
-def erase_user(guild_id:int):
-    db_manager.delete_user(guild_id)
+def erase_guild(guild_id:int):
+    db_manager.delete_guild(guild_id)
 
 
 def want_message(guild_id:int, agree:bool)->str:
@@ -30,17 +30,17 @@ def want_message(guild_id:int, agree:bool)->str:
     
 
 def get_following(guild_id:int)->str:
-    user = db_manager.read_user(guild_id)
-    if not user: return "등록된 유저가 아닙니다.\n'''!등록'''\n으로 등록해주세요."
+    guild = db_manager.read_guild(guild_id)
+    if not guild: return "등록된 유저가 아닙니다.\n'''!등록'''\n으로 등록해주세요."
 
     subscriptions=db_manager.get_sites_by_subscriber(guild_id)
     if not subscriptions : return "(오류) 구독 현황을 찾을 수 없습니다."
 
     msg = (
         f"**사용자 정보**\n\n"
-        f"**서버 아이디** : {user.guild_id}\n"
-        f"**채널 아이디** : {user.channel_id}\n"
-        f"**공지 수신 여부** : {user.agreement}\n\n"
+        f"**서버 아이디** : {guild.guild_id}\n"
+        f"**채널 아이디** : {guild.channel_id}\n"
+        f"**공지 수신 여부** : {guild.agreement}\n\n"
     )
 
     for subscription in subscriptions:

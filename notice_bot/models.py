@@ -45,22 +45,22 @@ class Notice(Base):
 
         return msg
 
-class User(Base):
-    __tablename__ = "users"
+class Guild(Base):
+    __tablename__ = "guilds"
     guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     agreement: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     subscriptions: Mapped[list["Subscription"]] = relationship(
         "Subscription",
-        back_populates="user",
+        back_populates="guild",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
 
     scraps : Mapped[list["Scrap"]] = relationship(
         "Scrap",
-        back_populates="user",
+        back_populates="guild",
         cascade="all, delete-orphan",
         passive_deletes=True,
         )
@@ -88,7 +88,7 @@ class Subscription(Base):
 
     guild_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("users.guild_id", ondelete="CASCADE"),
+        ForeignKey("guilds.guild_id", ondelete="CASCADE"),
         primary_key=True,
     )
 
@@ -101,7 +101,7 @@ class Subscription(Base):
     channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
-    user: Mapped["User"] = relationship("User", back_populates="subscriptions")
+    guild: Mapped["Guild"] = relationship("Guild", back_populates="subscriptions")
     site: Mapped["Site"] = relationship("Site", back_populates="subscriptions")
 
 class Scrap(Base):
@@ -109,7 +109,7 @@ class Scrap(Base):
     
     guild_id: Mapped[int] = mapped_column(
         BigInteger,
-        ForeignKey("users.guild_id", ondelete="CASCADE"),
+        ForeignKey("guilds.guild_id", ondelete="CASCADE"),
         primary_key=True,
     )
     url: Mapped[str] = mapped_column(   # ✅ 컬럼 이름 변경(충돌 방지)
@@ -118,7 +118,7 @@ class Scrap(Base):
         primary_key=True,
     )
 
-    user: Mapped["User"] = relationship("User", back_populates="scraps")
+    guild: Mapped["Guild"] = relationship("Guild", back_populates="scraps")
     notice: Mapped["Notice"] = relationship("Notice", back_populates="scraps")
 
 
