@@ -1,5 +1,4 @@
 from data import db_manager
-from config import settings
 
 def subscribe(guild_id:int, site_name:str, enabled:bool)->str:
     site_list = db_manager.read_all_site_name()

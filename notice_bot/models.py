@@ -122,6 +122,7 @@ class Scrap(Base):
     notice: Mapped["Notice"] = relationship("Notice", back_populates="scraps")
 
 
+
 @dataclass
 class Setting:
     discord_bot_token: str
