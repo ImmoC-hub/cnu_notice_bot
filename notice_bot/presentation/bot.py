@@ -180,9 +180,9 @@ class CNU_NOTICE_BOT(commands.Bot):
 
             payload = {
                 "user_id":user_id,
-                "title":제목,
-                "date":날짜,
-                "time":시간,
+                "title":제목.strip(),
+                "date":날짜.strip(),
+                "time":시간.strip(),
                 "duration_minutes":60,
             }
 

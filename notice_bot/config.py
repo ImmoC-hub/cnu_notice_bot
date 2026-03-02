@@ -20,7 +20,9 @@ settings = Setting(
     },
     base_site=["컴인_학사공지","컴인_교내일반소식","컴인_사업단소식"],
     client_secret_path="client_secret.json",
-    web_url="http://localhost:8000"
+    web_url="http://localhost:8000",
+    google_scopes=["https://www.googleapis.com/auth/calendar.events"]
+    
     
     # google_client_id=os.getenv("GOOGLE_CLIENT_ID"),
     # google_project_id=os.getenv("GOOGLE_PROJECT_ID"),

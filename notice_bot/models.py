@@ -129,6 +129,7 @@ class User(Base):
     google_refresh_token:Mapped[str] = mapped_column(String,nullable=False)
     google_access_token:Mapped[str] = mapped_column(String,nullable=False)
     google_token_expiry:Mapped[str] = mapped_column(String,nullable=False)
+    linked_at:Mapped[str] = mapped_column(String, nullable=False)
 
 
 @dataclass
@@ -143,6 +144,7 @@ class Setting:
     site_list: list[str] | None = None
     client_secret_path: str
     web_url: str
+    google_scopes: list[str]
 
     def set_site_list(self, sites: list[str]):
         self.site_list = sites
