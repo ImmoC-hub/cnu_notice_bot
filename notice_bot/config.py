@@ -18,7 +18,10 @@ settings = Setting(
         ),
         "Accept-Language": "ko-KR,ko;q=0.9",  # preferred language
     },
-    # base_site=["컴인_학사공지","컴인_교내일반소식","컴인_사업단소식"]
+    base_site=["컴인_학사공지","컴인_교내일반소식","컴인_사업단소식"],
+    client_secret_path="client_secret.json",
+    web_url="http://localhost:8000"
+    
     # google_client_id=os.getenv("GOOGLE_CLIENT_ID"),
     # google_project_id=os.getenv("GOOGLE_PROJECT_ID"),
     # google_auth_uri=os.getenv("AUTH_URI"),

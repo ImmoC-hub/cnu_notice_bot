@@ -122,6 +122,14 @@ class Scrap(Base):
     notice: Mapped["Notice"] = relationship("Notice", back_populates="scraps")
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    user_id:Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    google_refresh_token:Mapped[str] = mapped_column(String,nullable=False)
+    google_access_token:Mapped[str] = mapped_column(String,nullable=False)
+    google_token_expiry:Mapped[str] = mapped_column(String,nullable=False)
+
 
 @dataclass
 class Setting:
@@ -133,6 +141,8 @@ class Setting:
     request_headers: dict[str, str]
     base_site: list[str]
     site_list: list[str] | None = None
+    client_secret_path: str
+    web_url: str
 
     def set_site_list(self, sites: list[str]):
         self.site_list = sites

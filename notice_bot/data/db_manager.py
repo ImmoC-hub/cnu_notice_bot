@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from pathlib import Path
 
-from models import Base,Notice,User,Site,Subscription
+from models import Base,Notice,Guild,Site,Subscription
 
 from config import settings
 
@@ -126,10 +126,10 @@ def set_channel(guild_id:int, site_name:str, channel_id:int):
 def get_subscribers_by_site(site_name:str)->list[Subscription]:
     with session() as db:
         stmt = (select(Subscription)
-                .join(User, User.guild_id == Subscription.guild_id)
+                .join(Guild, Guild.guild_id == Subscription.guild_id)
                 .where(Subscription.site_name==site_name)
                 .where(Subscription.enabled.is_(True))
-                .where(User.agreement.is_(True)))
+                .where(Guild.agreement.is_(True)))
         subscribers=list(db.scalars(stmt).all())
         return subscribers
     
@@ -142,22 +142,22 @@ def get_sites_by_subscriber(guild_id:int)->list[Subscription]:
         return enabled
     
 
-# ==========User DB=================== 
+# ==========Guild DB=================== 
 
 def read_guilds_list()->set[int]:
     with session() as db:
-        existing_guilds=set(db.scalars(select(User.guild_id)).all())
+        existing_guilds=set(db.scalars(select(Guild.guild_id)).all())
         return existing_guilds
 
-def read_guild(guild_id:int)->User|None:
+def read_guild(guild_id:int)->Guild|None:
     with session() as db:
-        stmt = select(User).where(User.guild_id==guild_id)
+        stmt = select(Guild).where(Guild.guild_id==guild_id)
         guild = db.scalars(stmt).one_or_none()
         if guild: return guild
         else : return None
 
 def create_guild(guild_id:int,channel_id:int)->str:
-    stmt_guild = insert(User).values(
+    stmt_guild = insert(Guild).values(
         guild_id=guild_id,
         channel_id=channel_id,
         agreement=True
@@ -195,7 +195,7 @@ def create_guild(guild_id:int,channel_id:int)->str:
 def delete_guild(guild_id:int):
     with session() as db:
         try:    
-            db.execute(delete(User).where(User.guild_id==guild_id))
+            db.execute(delete(Guild).where(Guild.guild_id==guild_id))
             db.commit()
         except Exception as exc:
             db.rollback()
@@ -203,18 +203,18 @@ def delete_guild(guild_id:int):
 
 def read_receive(guild_id:int)->bool|None:
     with session() as db:
-        return db.scalar(select(User.agreement).where(User.guild_id==guild_id))
+        return db.scalar(select(Guild.agreement).where(Guild.guild_id==guild_id))
     
-def read_all_receiver()->list[User]:
+def read_all_receiver()->list[Guild]:
     with session() as db:
-        stmt = select(User).where(User.agreement.is_(True))
+        stmt = select(Guild).where(Guild.agreement.is_(True))
         return list(db.scalars(stmt).all())
 
 def update_receive(guild_id:int, agreement:bool):
     with session() as db:
         try:
-            db.execute(update(User)
-                    .where(User.guild_id==guild_id)
+            db.execute(update(Guild)
+                    .where(Guild.guild_id==guild_id)
                     .values(agreement=agreement)
                     )
             db.commit()
@@ -224,18 +224,18 @@ def update_receive(guild_id:int, agreement:bool):
 
 def read_base_channel(guild_id:int)->int|None:
     with session() as db:
-        return db.scalar(select(User.channel_id).where(User.guild_id==guild_id))
+        return db.scalar(select(Guild.channel_id).where(Guild.guild_id==guild_id))
 
 def change_base_channel(guild_id:int,channel_id:int)->str:
     with session() as db:
         try:
             current = db.scalar(
-                select(User.channel_id)
-                .where(User.guild_id==guild_id)
+                select(Guild.channel_id)
+                .where(Guild.guild_id==guild_id)
                 )
             db.execute(
-                update(User)
-                .where(User.guild_id==guild_id)
+                update(Guild)
+                .where(Guild.guild_id==guild_id)
                 .values(channel_id=channel_id)
                 )
             db.execute(
@@ -310,3 +310,7 @@ def read_site(site_name:str)->Site|None:
     with session() as db:
         stmt = select(Site).where(Site.site_name == site_name)
         return db.scalars(stmt).one_or_none()
+    
+
+# ============= USER DB ==========================
+

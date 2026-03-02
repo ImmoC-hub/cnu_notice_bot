@@ -6,7 +6,7 @@ from discord import app_commands
 from datetime import time
 import zoneinfo
 
-from notice_bot.service import guilds_service
+from service import guilds_service
 from service import notices_service, subscriptions_service
 from config import settings
 
@@ -157,7 +157,53 @@ class CNU_NOTICE_BOT(commands.Bot):
             )
             await _send(interaction, msg, ephemeral=True)
 
-        # 10) sync: 개발 중엔 길드 싱크(즉시 반영) 강추
+        # 10) 구글 연동
+        @self.tree.command(name="구글연동",description="구글 계정을 연동합니다.")
+        async def google_oauth(interaction:discord.Interaction):
+            user_id = str(interaction.user.id)
+            url = f"{settings.web_url}/oauth/goolge/start?discord_id{user_id}"
+
+            await interaction.response.send_message(
+                f"아래 링크로 구글 로그인 및 권한 동의를 완료해 주세요:\n{url}\n\n"
+                )
+    
+
+        # 11) 일정 추가
+        @self.tree.command(name="일정추가",description="구글 캘린더에 일정을 추가합니다.(기본 1시간)")
+        @app_commands.describe(
+            제목="일정 제목",
+            날짜="YYYY-MM-DD",
+            시간="HH:MM (24시간제)"
+        )
+        async def add_event(interaction:discord.Interaction, 제목: str, 날짜:str, 시간:str):
+            user_id = str(interaction.user.id)
+
+            payload = {
+                "user_id":user_id,
+                "title":제목,
+                "date":날짜,
+                "time":시간,
+                "duration_minutes":60,
+            }
+
+            await interaction.response.defer(ephemeral=True)
+
+            async with aiohttp.ClientSession() as session:
+                async with session.post(f"{settings.web_url}/api/create_event", json=payload) as resp:
+                    data = await resp.json(content_type=None)
+
+            if resp.status == 200 and data.get("ok"):
+                link = data.get("htmlLink", "")
+                msg = f"일정이 추가되었습니다.: **{제목}** ({날짜} {시간})"
+                if link:
+                    msg += f"\n링크: {link}"
+                await interaction.followup.send(msg, ephmeral=True)
+            else:
+                await interaction.followup.send(f"오류가 발생했습니다. : {data}", ephemeral=True)
+
+
+
+        # sync: 개발 중엔 길드 싱크(즉시 반영) 강추
         await self.tree.sync()
         # 운영으로 전역 등록할 거면 아래 사용(반영 지연 가능)
         # await self.tree.sync()
