@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from pathlib import Path
 
-from models import Base,Notice,Guild,Site,Subscription
+from models import Base,Notice,Guild,Site,Subscription,User
 
 from config import settings
 
@@ -314,3 +314,22 @@ def read_site(site_name:str)->Site|None:
 
 # ============= USER DB ==========================
 
+def create_user(user:User):
+    stmt_insert=insert(User).values(
+        user_id=user.user_id,
+        token=user.token,
+        refresh_token=user.refresh_token,
+        token_url=user.token_url,
+        linked_at=user.linked_at
+    )
+
+    with session() as db:
+        db.execute(stmt_insert)
+        db.commit()
+    
+
+def read_one_user(user_id:int)->User:
+    stmt_select=select(User).where(user_id=user_id)
+    
+    with session() as db:
+        return db.scalars(stmt_select).one_or_none()

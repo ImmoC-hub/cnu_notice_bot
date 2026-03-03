@@ -72,12 +72,12 @@ def oauth_callback(request: Request):
     linked_at = datetime.now(KST).strftime("%Y.%m.%d %H:%M")  # ✅ "2026.03.02 11:05" 형식
 
 
-    users_service.save_user(
-        user_id,
-        creds.token,
-        creds.refresh_token,
-        creds.token_url,
-        linked_at
+    users_service.register_user(User(
+        user_id=user_id,
+        token=creds.token,
+        refresh_token=creds.refresh_token,
+        token_url=creds.token_url,
+        linked_at=linked_at)
     )
 
     return HTMLResponse("<h1>연동 완료!</h1><p>디스코드로 돌아가 /일정추가 를 사용하세요.</p>")
