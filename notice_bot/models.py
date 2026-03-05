@@ -127,8 +127,8 @@ class User(Base):
 
     user_id:Mapped[int] = mapped_column(BigInteger, primary_key=True)
     google_refresh_token:Mapped[str] = mapped_column(String,nullable=False)
-    google_access_token:Mapped[str] = mapped_column(String,nullable=False)
-    google_token_expiry:Mapped[str] = mapped_column(String,nullable=False)
+    google_access_token:Mapped[str] = mapped_column(String,nullable=True)
+    google_token_expiry:Mapped[str] = mapped_column(String,nullable=True)
     linked_at:Mapped[str] = mapped_column(String, nullable=False)
 
 
@@ -141,10 +141,10 @@ class Setting:
     test_channel_id: int
     request_headers: dict[str, str]
     base_site: list[str]
-    site_list: list[str] | None = None
     client_secret_path: str
     web_url: str
     google_scopes: list[str]
+    site_list: list[str] | None = None
 
     def set_site_list(self, sites: list[str]):
         self.site_list = sites

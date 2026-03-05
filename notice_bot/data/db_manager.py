@@ -41,7 +41,7 @@ def reset_db_notice():
 def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
     if current == None:
-        pritn("1페이지를 불러오지 못했습니다.")
+        print("1페이지를 불러오지 못했습니다.")
     current_by_title = {n.title:n for n in current}
     current_titles = set(current_by_title.keys())
 
@@ -317,11 +317,11 @@ def read_site(site_name:str)->Site|None:
 def create_user(user:User):
     stmt_insert=insert(User).values(
         user_id=user.user_id,
-        token=user.token,
-        refresh_token=user.refresh_token,
-        token_url=user.token_url,
+        google_refresh_token=user.google_refresh_token,
+        google_access_token=user.google_access_token,
+        google_token_expiry=user.google_token_expiry,
         linked_at=user.linked_at
-    )
+    ).on_conflict_do_nothing()
 
     with session() as db:
         db.execute(stmt_insert)
@@ -329,7 +329,7 @@ def create_user(user:User):
     
 
 def read_one_user(user_id:int)->User:
-    stmt_select=select(User).where(user_id=user_id)
+    stmt_select=select(User).where(User.user_id == user_id)
     
     with session() as db:
         return db.scalars(stmt_select).one_or_none()

@@ -3,9 +3,10 @@ from __future__ import annotations
 import discord
 import zoneinfo
 import aiohttp
+import time as pytime
 from discord.ext import commands, tasks
 from discord import app_commands
-from datetime import time
+from datetime import time, date, datetime
 
 from service import guilds_service
 from service import notices_service, subscriptions_service
@@ -23,6 +24,9 @@ class CNU_NOTICE_BOT(commands.Bot):
         self.ids: set[int] = set()
 
     async def setup_hook(self):
+        
+        print("setup_hook 실행됨...")
+
         # 1) 서비스 초기화
         try:
             notices_service.init_bot()
@@ -162,7 +166,7 @@ class CNU_NOTICE_BOT(commands.Bot):
         @self.tree.command(name="구글연동",description="구글 계정을 연동합니다.")
         async def google_oauth(interaction:discord.Interaction):
             user_id = str(interaction.user.id)
-            url = f"{settings.web_url}/oauth/goolge/start?discord_id{user_id}"
+            url = f"{settings.web_url}/oauth/google/start?user_id={user_id}"
 
             await interaction.response.send_message(
                 f"아래 링크로 구글 로그인 및 권한 동의를 완료해 주세요:\n{url}\n\n"
@@ -170,44 +174,78 @@ class CNU_NOTICE_BOT(commands.Bot):
     
 
         # 11) 일정 추가
-        @self.tree.command(name="일정추가",description="구글 캘린더에 일정을 추가합니다.(기본 1시간)")
-        @app_commands.describe(
-            제목="일정 제목",
-            날짜="YYYY-MM-DD",
-            시간="HH:MM (24시간제)"
-        )
-        async def add_event(interaction:discord.Interaction, 제목: str, 날짜:str, 시간:str):
-            user_id = str(interaction.user.id)
+        @self.tree.command(name="일정추가", description="구글 캘린더에 일정을 추가합니다.(기본 1시간)")
+        @app_commands.describe(제목="일정 제목", 날짜="YYYY-MM-DD", 시간="HH:MM (24시간제)")
+        async def add_event(interaction: discord.Interaction, 제목: str, 날짜: str, 시간: str):
 
+            t0 = pytime.perf_counter()
+            print("[add_event] entered")
+
+            # 1) 입력 검증 (UX + 서버 보호)
+            try:
+                await interaction.response.defer(ephemeral=True)
+                print(f"[add_event] deferred in {pytime.perf_counter()-t0:.3f}s")
+                date.fromisoformat(날짜.strip())
+                datetime.strptime(시간.strip(), "%H:%M")
+            except ValueError:
+                return await interaction.followup.send(
+                    "날짜/시간 형식이 올바르지 않습니다.\n예) 2026-03-04 / 14:30",
+                    ephemeral=True
+                )
+
+            user_id = str(interaction.user.id)
             payload = {
-                "user_id":user_id,
-                "title":제목.strip(),
-                "date":날짜.strip(),
-                "time":시간.strip(),
-                "duration_minutes":60,
+                "user_id": user_id,
+                "title": 제목.strip(),
+                "date": 날짜.strip(),
+                "time": 시간.strip(),
+                "duration_minutes": str(60),
             }
 
-            await interaction.response.defer(ephemeral=True)
+            url = f"{settings.web_url.rstrip('/')}/api/create_event"
 
-            async with aiohttp.ClientSession() as session:
-                async with session.post(f"{settings.web_url}/api/create_event", json=payload) as resp:
-                    data = await resp.json(content_type=None)
+            timeout = aiohttp.ClientTimeout(total=10)
 
-            if resp.status == 200 and data.get("ok"):
+            try:
+                async with aiohttp.ClientSession(timeout=timeout) as session:
+                    async with session.post(url, json=payload) as resp:
+                        status = resp.status
+                        raw_text = await resp.text()
+
+                        # json이든 아니든 최대한 파싱 시도
+                        try:
+                            data = await resp.json(content_type=None)
+                        except Exception:
+                            data = {"raw": raw_text}
+
+            except aiohttp.ClientError as exc:
+                return await interaction.followup.send(
+                    f"서버 연결 오류: {type(exc).__name__}\n{exc}\nURL={url}",
+                    ephemeral=True
+                )
+
+            # 여기부터는 status/data가 항상 존재
+            if status == 200 and isinstance(data, dict) and data.get("ok"):
                 link = data.get("htmlLink", "")
-                msg = f"일정이 추가되었습니다.: **{제목}** ({날짜} {시간})"
+                msg = f"일정이 추가되었습니다: **{제목.strip()}** ({날짜.strip()} {시간.strip()})"
                 if link:
                     msg += f"\n링크: {link}"
-                await interaction.followup.send(msg, ephmeral=True)
+                await interaction.followup.send(msg, ephemeral=True)
             else:
-                await interaction.followup.send(f"오류가 발생했습니다. : {data}", ephemeral=True)
-
-
+                await interaction.followup.send(
+                    f"오류가 발생했습니다.\nURL={url}\nstatus={status}\nresponse={data}",
+                    ephemeral=True
+                )
 
         # sync: 개발 중엔 길드 싱크(즉시 반영) 강추
-        await self.tree.sync()
+        guild = discord.Object(id=settings.test_guild_id)
+        self.tree.copy_global_to(guild=guild)
+        await self.tree.sync(guild=guild)
+
         # 운영으로 전역 등록할 거면 아래 사용(반영 지연 가능)
         # await self.tree.sync()
+
+        print("setup_hook 끝남...")
 
     # ======= 스케줄러 =======
     @tasks.loop(time=[

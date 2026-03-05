@@ -13,35 +13,39 @@ import json
 
 
 from config import settings
-from notice_bot.service import users_service
+from service import users_service, notices_service
 from models import User
 
 KST = ZoneInfo("Asia/Seoul")
 
 app = FastAPI()
 
+@app.on_event("startup")
+def startup():
+    notices_service.init_bot()  # 또는 db_manager.init_db()
+
 def _make_flow() -> Flow:
     return Flow.from_client_secrets_file(
         settings.client_secret_path,
         scopes=settings.google_scopes,
-        redirect_url=urljoin(settings.web_url,"oauth/google/callback")
+        redirect_uri=urljoin(settings.web_url,"oauth/google/callback")
     )
 
 def _get_creds(user_id:str)->Credentials:
     user = users_service.get_user(user_id)
 
-    client_secret = json.loads(Path(settings.client_secret_path).read_text(encoding="utf-8"))
+    client_secret = json.loads(Path(settings.client_secret_path).read_text(encoding="utf-8"))["web"]
 
     if not user:
         raise HTTPException(status_code=401, detail="Not linked. Run /구글연동 first")
 
     return Credentials(
-        token=user.google_token,
+        token=user.google_access_token,
         refresh_token=user.google_refresh_token,
-        token_url=user.google_token_url,
+        token_uri=client_secret["token_uri"],
         client_id=client_secret["client_id"],
         client_secret=client_secret["client_secret"],
-        scopes=client_secret["scopes"]
+        scopes=["https://www.googleapis.com/auth/calendar.events"]
     )
 
 
@@ -69,16 +73,16 @@ def oauth_callback(request: Request):
     flow.fetch_token(code=code)
 
     creds = flow.credentials
-    linked_at = datetime.now(KST).strftime("%Y.%m.%d %H:%M")  # ✅ "2026.03.02 11:05" 형식
+    linked_at = datetime.now(KST).strftime("%Y-%m-%d %H:%M")  # ✅ "2026.03.02 11:05" 형식
 
-
-    users_service.register_user(User(
+    user = User(
         user_id=user_id,
-        token=creds.token,
-        refresh_token=creds.refresh_token,
-        token_url=creds.token_url,
+        google_access_token=creds.token,
+        google_refresh_token=creds.refresh_token,
+        google_token_expiry=creds.expiry,
         linked_at=linked_at)
-    )
+
+    users_service.register_user(user)
 
     return HTMLResponse("<h1>연동 완료!</h1><p>디스코드로 돌아가 /일정추가 를 사용하세요.</p>")
 
@@ -86,11 +90,13 @@ def oauth_callback(request: Request):
 @app.post("/api/create_event")
 def create_event(payload: dict[str,str]):
 
-    user_id = payload["user_id"]
+    print("이벤트를 추가합니다...")
+
+    user_id = int(payload["user_id"])
     title = payload["title"]
     date_sch = payload["date"]
     time_sch = payload["time"]
-    duration = payload["duration_minutes"]
+    duration = int(payload["duration_minutes"])
 
     if not user_id or not title or not date_sch or not time_sch or not duration:
         raise HTTPException(status_code=400, detail = "user_id/title/date/time required")
@@ -103,6 +109,7 @@ def create_event(payload: dict[str,str]):
     end_dt = start_dt + timedelta(minutes=duration)
 
     creds = _get_creds(user_id)
+
     service = build("calendar","v3", credentials=creds)
 
     event = {
@@ -111,5 +118,6 @@ def create_event(payload: dict[str,str]):
         "end":{"dateTime":end_dt.isoformat(), "timeZone":"Asia/Seoul"},
     }
 
-    created = service.event().insert(calendarId="primary", body=event).execute()
+    created = service.events().insert(calendarId="primary", body=event).execute()
+
     return {"ok":True, "event_id":created.get("id"), "htmlLink":created.get("htmlLink")}
