@@ -1,0 +1,6 @@
+.venv/
+.env
+__pycache__/
+test.py
+test_bot/
+client_secret.json
