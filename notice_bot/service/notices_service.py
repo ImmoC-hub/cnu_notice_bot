@@ -28,15 +28,8 @@ def get_message(site_name:str)->list[Notice]:
     new_notices.sort(key=lambda x: x.date)
 
     for i, notice in enumerate(new_notices):
-<<<<<<< HEAD
-
-        content = crawler.get_content(notice, site.content_body_key)
-        summary,  = content
-        new_notices[i] = summary
-
-=======
+        
         new_notices[i] = crawler.get_content(notice, site.content_body_key)
->>>>>>> 5fb170ab83775d341e9bdd5966f24ae5811d8562
 
     return new_notices
 
