@@ -26,7 +26,6 @@ def init_db():
     print("세션생성완료!")
     Base.metadata.create_all(bind=engine)
     print("모델 생성 완료!")
-
 # ==========Notice DB=================== 
 
 def reset_db_notice():

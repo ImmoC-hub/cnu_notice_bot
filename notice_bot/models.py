@@ -147,7 +147,6 @@ class Setting:
     
     site_list: list[str] | None = None
 
-
     def set_site_list(self, sites: list[str]):
         self.site_list = sites
 
