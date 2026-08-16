@@ -300,6 +300,86 @@ def update_db_site_all():
             db.rollback()
             print(f"Site 리셋 중 오류: {exc}")
 
+def add_site(site: Site) -> None:
+    """새 사이트를 upsert하고, 기존 모든 길드에 대해 구독 row를 만들어준다.
+
+    사이트 하나 추가하겠다고 sites 테이블 전체를 지웠다 다시 채우면(reset_db_site)
+    FK cascade 때문에 모든 길드의 구독 설정까지 같이 날아가므로, 그 대신 이 함수로
+    site 하나만 upsert하고 부족한 Subscription row만 채워 넣는다.
+    """
+    with session() as db:
+        try:
+            stmt_site = insert(Site).values(
+                site_name=site.site_name,
+                url=site.url,
+                list_date_key=site.list_date_key,
+                content_body_key=site.content_body_key,
+                content_file_key=site.content_file_key,
+                content_image_key=site.content_image_key,
+            ).on_conflict_do_update(
+                index_elements=[Site.site_name],
+                set_=dict(
+                    url=site.url,
+                    list_date_key=site.list_date_key,
+                    content_body_key=site.content_body_key,
+                    content_file_key=site.content_file_key,
+                    content_image_key=site.content_image_key,
+                ),
+            )
+            db.execute(stmt_site)
+
+            guilds = list(db.scalars(select(Guild)).all())
+            enabled = site.site_name in settings.base_site
+            for guild in guilds:
+                stmt_sub = insert(Subscription).values(
+                    guild_id=guild.guild_id,
+                    site_name=site.site_name,
+                    channel_id=guild.channel_id,
+                    enabled=enabled,
+                ).on_conflict_do_nothing()
+                db.execute(stmt_sub)
+
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            print(f"사이트 추가 중 오류 발생: {exc}")
+            raise
+
+
+def upsert_site_json(site: Site) -> None:
+    """sites_info.json에 site 하나를 upsert(있으면 갱신, 없으면 추가)한다."""
+    path = Path(settings.json_path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"json 불러오는 도중 문제 발생! 에러 메세지 : {exc}")
+        data = {"version": 1, "sites": []}
+
+    entry = {
+        "site_name": site.site_name,
+        "url": site.url,
+        "list_date_key": site.list_date_key,
+        "content_body_key": site.content_body_key,
+    }
+    if site.content_file_key:
+        entry["content_file_key"] = site.content_file_key
+    if site.content_image_key:
+        entry["content_image_key"] = site.content_image_key
+
+    sites = data.get("sites", [])
+    for i, existing in enumerate(sites):
+        if existing.get("site_name") == site.site_name:
+            sites[i] = entry
+            break
+    else:
+        sites.append(entry)
+
+    data["sites"] = sites
+    path.write_text(
+        json.dumps(data, ensure_ascii=False, indent=4), encoding="utf-8"
+    )
+
+
 def read_all_site_name()->list[str]:
     with session() as db:
         sites = list(db.scalars(select(Site.site_name)).all())

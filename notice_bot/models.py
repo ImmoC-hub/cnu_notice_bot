@@ -144,7 +144,11 @@ class Setting:
     client_secret_path: str
     web_url: str
     google_scopes: list[str]
-    
+    ollama_url: str
+    ollama_model: str
+    ollama_timeout: int
+    ollama_registration_timeout: int
+
     site_list: list[str] | None = None
 
     def set_site_list(self, sites: list[str]):

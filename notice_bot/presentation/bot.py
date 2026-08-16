@@ -10,7 +10,7 @@ from discord import app_commands
 from datetime import time, date, datetime
 
 from service import guilds_service
-from service import notices_service, subscriptions_service
+from service import notices_service, subscriptions_service, site_registration_service
 from config import settings
 
 KST = zoneinfo.ZoneInfo("Asia/Seoul")
@@ -34,6 +34,19 @@ class CNU_NOTICE_BOT(commands.Bot):
                 await interaction.followup.send(content, ephemeral=ephemeral)
             else:
                 await interaction.response.send_message(content, ephemeral=ephemeral)
+
+        # 사용자가 슬래시 명령을 보낼 때마다 콘솔에 표시
+        async def _log_command(interaction: discord.Interaction) -> bool:
+            cmd_name = interaction.command.name if interaction.command else "unknown"
+            params = dict(interaction.namespace) if interaction.namespace else {}
+            print(
+                f"[명령어 수신] /{cmd_name} params={params} "
+                f"user={interaction.user} (id={interaction.user.id}) "
+                f"guild_id={interaction.guild_id}"
+            )
+            return True
+
+        self.tree.interaction_check = _log_command
 
         async def site_autocomplete(interaction: discord.Interaction, current: str):
             candidates = ["전체"] + list(settings.site_list)
@@ -137,6 +150,32 @@ class CNU_NOTICE_BOT(commands.Bot):
             await self.send_notice()
             await interaction.followup.send("공지를 수동으로 발송했습니다.")
 
+        # 8-1) /사이트등록
+        @self.tree.command(name="사이트등록", description="새 공지 사이트를 자동으로 등록합니다. (테스트 서버 전용)")
+        @app_commands.describe(
+            site_name="새로 등록할 사이트 이름",
+            list_url="공지 목록 페이지 URL",
+            detail_url="목록의 게시글 하나를 열었을 때 나오는 상세 페이지 URL",
+        )
+        @app_commands.guild_only()
+        async def register_site_cmd(
+            interaction: discord.Interaction,
+            site_name: str,
+            list_url: str,
+            detail_url: str,
+        ):
+            if interaction.guild_id != settings.test_guild_id:
+                await _send(interaction, "관리자 권한이 없습니다.", ephemeral=True)
+                return
+
+            await interaction.response.defer(thinking=True)
+            ok, msg = await asyncio.to_thread(
+                site_registration_service.register_site, site_name, list_url, detail_url
+            )
+            await interaction.followup.send(msg)
+            if ok:
+                print(f"[사이트등록] {site_name} 등록 완료 (by guild {interaction.guild_id})")
+
         # 9) /명령어
         @self.tree.command(name="명령어", description="사용 가능한 명령어를 표시합니다.")
         async def help_cmd(interaction: discord.Interaction):
@@ -153,6 +192,7 @@ class CNU_NOTICE_BOT(commands.Bot):
                 "**/사용자정보**: 현재 서버 설정/수신 정보 출력\n"
                 "**/사용자등록**: 자동 등록 실패 시 수동 등록\n"
                 "**/공지발송**: 수동 발송(테스트 서버)\n"
+                "**/사이트등록**: 새 공지 사이트 자동 등록(테스트 서버)\n"
             )
             await _send(interaction, msg, ephemeral=True)
 

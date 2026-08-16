@@ -28,9 +28,12 @@ settings = Setting(
     .resolve()
     ),
     web_url="http://localhost:8000",
-    google_scopes=["https://www.googleapis.com/auth/calendar.events"]
-    
-    
+    google_scopes=["https://www.googleapis.com/auth/calendar.events"],
+    ollama_url=os.getenv("OLLAMA_URL", "http://localhost:11434").strip(),
+    ollama_model=os.getenv("OLLAMA_MODEL", "qwen2.5:7b").strip(),
+    ollama_timeout=int(os.getenv("OLLAMA_TIMEOUT_SECONDS", "60").strip()),
+    ollama_registration_timeout=int(os.getenv("OLLAMA_REGISTRATION_TIMEOUT_SECONDS", "180").strip())
+
     # google_client_id=os.getenv("GOOGLE_CLIENT_ID"),
     # google_project_id=os.getenv("GOOGLE_PROJECT_ID"),
     # google_auth_uri=os.getenv("AUTH_URI"),

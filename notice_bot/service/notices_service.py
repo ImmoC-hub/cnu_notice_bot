@@ -2,6 +2,7 @@
 
 from data import crawler, db_manager
 from config import settings
+from service import llm_service
 import io
 import discord
 from models import Notice
@@ -28,8 +29,9 @@ def get_message(site_name:str)->list[Notice]:
     new_notices.sort(key=lambda x: x.date)
 
     for i, notice in enumerate(new_notices):
-        
+
         new_notices[i] = crawler.get_content(notice, site.content_body_key)
+        new_notices[i] = llm_service.summarize_notice(new_notices[i])
 
     return new_notices
 
