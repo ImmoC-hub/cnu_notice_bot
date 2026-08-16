@@ -17,26 +17,61 @@ def fetch_html(url:str):
         raise Exception(f"fetch_html 중 오류 발생!!\n에러 메세지: {exc}")
 
 
-def get_current(list_url:str, list_date_key:str)->list[Notice]:
+# javascript:goBbsView('6200') / javascript:fn_view("123") 같은 링크에서 인자 추출
+JS_HREF_ARG_RE = re.compile(r"""^javascript:.*?\(\s*['"]([^'"]+)['"]""", re.IGNORECASE)
+
+
+def build_notice_url(href: str, list_url: str, detail_url_template: str | None) -> str | None:
+    """목록의 href를 실제로 요청 가능한 URL로 바꾼다.
+
+    링크가 javascript:함수('키') 형태인 게시판은 urljoin으로는 열 수 없으므로,
+    사이트에 등록된 detail_url_template의 {id} 자리에 키를 넣어 URL을 만든다.
+    """
+    href = (href or "").strip().replace("amp;", "")
+    if not href:
+        return None
+
+    if not href.lower().startswith("javascript:"):
+        return urljoin(list_url, href)
+
+    if not detail_url_template:
+        return None
+
+    m = JS_HREF_ARG_RE.match(href)
+    if not m:
+        return None
+
+    return detail_url_template.replace("{id}", m.group(1))
+
+
+def get_current(list_url:str, list_date_key:str, detail_url_template:str|None=None)->list[Notice]:
 
     html = fetch_html(list_url)
     frag = BeautifulSoup(html,"lxml")
 
     table = frag.select_one("tbody")
     items=[]
-     
+    skipped = 0
+
     for row in table.select("tr"):
 
         a = row.select_one("a[href]")
         d = row.select_one(list_date_key)
-        href = a.get("href","")
 
-        if not a : print("제목&URL 파싱 실패!")
-        elif not d : print("날짜 파싱 실패!")
+        if not a :
+            print("제목&URL 파싱 실패!")
+            continue
+        elif not d :
+            print("날짜 파싱 실패!")
+            continue
 
         title = a.get_text(" ",strip=True)
         date = d.get_text(" ",strip=True)
-        url = urljoin(list_url,href.replace("amp;",""))
+        url = build_notice_url(a.get("href",""), list_url, detail_url_template)
+
+        if not url:
+            skipped += 1
+            continue
 
         items.append(
             Notice(
@@ -46,7 +81,10 @@ def get_current(list_url:str, list_date_key:str)->list[Notice]:
                 date=date
             )
         )
-    
+
+    if skipped:
+        print(f"링크를 URL로 만들 수 없어 건너뛴 공지 {skipped}건 (detail_url_template 설정 필요)")
+
     if items:
         print("공지 목록을 성공적으로 불러왔습니다.")
 

@@ -20,7 +20,7 @@ def init_bot():
 def get_message(site_name:str)->list[Notice]:
 
     site = db_manager.read_site(site_name)
-    current = crawler.get_current(site.url,site.list_date_key)
+    current = crawler.get_current(site.url,site.list_date_key,site.detail_url_template)
     new_notices = db_manager.get_new(site.url, current)
 
     if not new_notices:

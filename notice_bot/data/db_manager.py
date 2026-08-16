@@ -1,7 +1,7 @@
 import json
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy import select, update, delete
+from sqlalchemy import select, update, delete, text
 from sqlalchemy.dialects.postgresql import insert
 
 from pathlib import Path
@@ -26,6 +26,14 @@ def init_db():
     print("세션생성완료!")
     Base.metadata.create_all(bind=engine)
     print("모델 생성 완료!")
+
+    # create_all은 이미 존재하는 테이블에 새 컬럼을 추가해주지 않으므로,
+    # 나중에 추가된 컬럼은 여기서 직접 보충한다. (기존 데이터는 그대로 유지)
+    with engine.begin() as conn:
+        conn.execute(
+            text("ALTER TABLE sites ADD COLUMN IF NOT EXISTS detail_url_template VARCHAR")
+        )
+    print("스키마 마이그레이션 확인 완료!")
 # ==========Notice DB=================== 
 
 def reset_db_notice():
@@ -291,6 +299,7 @@ def update_db_site_all():
                             content_body_key=item.content_body_key,
                             content_file_key=item.content_file_key,
                             content_image_key=item.content_image_key,
+                            detail_url_template=item.detail_url_template,
                         )
                     )
                 else:
@@ -316,6 +325,7 @@ def add_site(site: Site) -> None:
                 content_body_key=site.content_body_key,
                 content_file_key=site.content_file_key,
                 content_image_key=site.content_image_key,
+                detail_url_template=site.detail_url_template,
             ).on_conflict_do_update(
                 index_elements=[Site.site_name],
                 set_=dict(
@@ -324,6 +334,7 @@ def add_site(site: Site) -> None:
                     content_body_key=site.content_body_key,
                     content_file_key=site.content_file_key,
                     content_image_key=site.content_image_key,
+                    detail_url_template=site.detail_url_template,
                 ),
             )
             db.execute(stmt_site)
@@ -365,6 +376,8 @@ def upsert_site_json(site: Site) -> None:
         entry["content_file_key"] = site.content_file_key
     if site.content_image_key:
         entry["content_image_key"] = site.content_image_key
+    if site.detail_url_template:
+        entry["detail_url_template"] = site.detail_url_template
 
     sites = data.get("sites", [])
     for i, existing in enumerate(sites):

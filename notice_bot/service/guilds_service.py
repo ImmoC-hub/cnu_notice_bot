@@ -52,6 +52,28 @@ def get_following(guild_id:int)->str:
 
     return msg
 
+# GUI(임베드)에서 쓰기 위해 구독 현황을 구조화된 형태로 반환
+def get_status(guild_id:int)->dict|None:
+    guild = db_manager.read_guild(guild_id)
+    if not guild: return None
+
+    subscriptions = db_manager.get_sites_by_subscriber(guild_id)
+
+    return {
+        "guild_id": guild.guild_id,
+        "channel_id": guild.channel_id,
+        "agreement": guild.agreement,
+        "subscriptions": [
+            {
+                "site_name": s.site_name,
+                "channel_id": s.channel_id,
+                "enabled": s.enabled,
+            }
+            for s in subscriptions
+        ],
+    }
+
+
 def set_base_channel(guild_id:int, channel_id:int)->str:
     current = db_manager.read_base_channel(guild_id)
 
@@ -59,7 +81,7 @@ def set_base_channel(guild_id:int, channel_id:int)->str:
         return "등록된 유저가 아닙니다. 먼저 /등록 같은 명령으로 등록해 주세요."
     
     if current != channel_id:
-        msg = db_manager.update_channel_id(guild_id, channel_id)
+        msg = db_manager.change_base_channel(guild_id, channel_id)
         return msg
     else:
         return "기존의 채널과 동일한 채널의 ID 입니다."

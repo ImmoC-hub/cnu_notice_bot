@@ -74,6 +74,9 @@ class Site(Base):
     content_body_key: Mapped[str] = mapped_column(String, nullable=False, default=".fr-view")
     content_file_key: Mapped[str | None] = mapped_column(String, nullable=True)
     content_image_key: Mapped[str | None] = mapped_column(String, nullable=True)
+    # 목록의 링크가 href가 아니라 javascript:fn('123') 형태인 게시판을 위한 상세 URL 틀.
+    # 예: "https://cnujob.cnu.ac.kr/board/view?bbsId=notice_board&subId=M010501&bbsKey={id}"
+    detail_url_template: Mapped[str | None] = mapped_column(String, nullable=True)
 
     subscriptions: Mapped[list["Subscription"]] = relationship(
         "Subscription",

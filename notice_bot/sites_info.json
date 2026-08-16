@@ -1,53 +1,60 @@
 {
-    "version":1,
-    "sites" :[
+    "version": 1,
+    "sites": [
         {
-            "site_name":"컴인_학사공지",
-            "url":"https://computer.cnu.ac.kr/computer/notice/bachelor.do",
-            "list_date_key":".b-date",
-            "content_body_key":".fr-view"
+            "site_name": "컴인_학사공지",
+            "url": "https://computer.cnu.ac.kr/computer/notice/bachelor.do",
+            "list_date_key": ".b-date",
+            "content_body_key": ".fr-view"
         },
         {
-            "site_name":"컴인_교내일반소식",
-            "url":"https://computer.cnu.ac.kr/computer/notice/notice.do",
-            "list_date_key":".b-date",
-            "content_body_key":".fr-view"
+            "site_name": "컴인_교내일반소식",
+            "url": "https://computer.cnu.ac.kr/computer/notice/notice.do",
+            "list_date_key": ".b-date",
+            "content_body_key": ".fr-view"
         },
         {
-            "site_name":"컴인_사업단소식",
-            "url":"https://swuniv.cnu.ac.kr/swuniv/community/notice.do",
-            "list_date_key":".b-date",
-            "content_body_key":".fr-view"
+            "site_name": "컴인_사업단소식",
+            "url": "https://swuniv.cnu.ac.kr/swuniv/community/notice.do",
+            "list_date_key": ".b-date",
+            "content_body_key": ".fr-view"
         },
         {
-            "site_name":"충남대_학사정보",
-            "url":"https://plus.cnu.ac.kr/_prog/_board/?code=sub07_0702&site_dvs_cd=kr&menu_dvs_cd=0702",
-            "list_date_key":".date",
-            "content_body_key":".board_viewDetail"
+            "site_name": "충남대_학사정보",
+            "url": "https://plus.cnu.ac.kr/_prog/_board/?code=sub07_0702&site_dvs_cd=kr&menu_dvs_cd=0702",
+            "list_date_key": ".date",
+            "content_body_key": ".board_viewDetail"
         },
         {
-            "site_name":"충남대_사업단창업및교육",
-            "url":"https://plus.cnu.ac.kr/_prog/_board/?code=sub07_0709&site_dvs_cd=kr&menu_dvs_cd=0709",
-            "list_date_key":".date",
-            "content_body_key":".board_viewDetail"
+            "site_name": "충남대_사업단창업및교육",
+            "url": "https://plus.cnu.ac.kr/_prog/_board/?code=sub07_0709&site_dvs_cd=kr&menu_dvs_cd=0709",
+            "list_date_key": ".date",
+            "content_body_key": ".board_viewDetail"
         },
         {
-            "site_name":"충남대_교육정보",
-            "url":"https://plus.cnu.ac.kr/_prog/_board/?code=sub07_0704&site_dvs_cd=kr&menu_dvs_cd=0704",
-            "list_date_key":".date",
-            "content_body_key":".board_viewDetail"
+            "site_name": "충남대_교육정보",
+            "url": "https://plus.cnu.ac.kr/_prog/_board/?code=sub07_0704&site_dvs_cd=kr&menu_dvs_cd=0704",
+            "list_date_key": ".date",
+            "content_body_key": ".board_viewDetail"
         },
         {
-            "site_name":"학생생활관_입주퇴거",
-            "url":"https://dorm.cnu.ac.kr/_prog/_board/?code=sub05_0501&site_dvs_cd=kr&menu_dvs_cd=030101",
-            "list_date_key":".date",
-            "content_body_key":".board_viewDetail"
+            "site_name": "학생생활관_입주퇴거",
+            "url": "https://dorm.cnu.ac.kr/_prog/_board/?code=sub05_0501&site_dvs_cd=kr&menu_dvs_cd=030101",
+            "list_date_key": ".date",
+            "content_body_key": ".board_viewDetail"
         },
         {
-            "site_name":"학생생활관_일반",
-            "url":"https://dorm.cnu.ac.kr/_prog/_board/?code=sub03_0301&site_dvs_cd=kr&menu_dvs_cd=0302",
-            "list_date_key":".date",
-            "content_body_key":".board_viewDetail"
+            "site_name": "학생생활관_일반",
+            "url": "https://dorm.cnu.ac.kr/_prog/_board/?code=sub03_0301&site_dvs_cd=kr&menu_dvs_cd=0302",
+            "list_date_key": ".date",
+            "content_body_key": ".board_viewDetail"
+        },
+        {
+            "site_name": "충남대_인재개발원",
+            "url": "https://cnujob.cnu.ac.kr/board/list?bbsId=notice_board&subId=M010501",
+            "list_date_key": "td:nth-of-type(4)",
+            "content_body_key": "div.board--view__editor",
+            "detail_url_template": "https://cnujob.cnu.ac.kr/board/view?bbsId=notice_board&subId=M010501&bbsKey={id}"
         }
     ]
 }
