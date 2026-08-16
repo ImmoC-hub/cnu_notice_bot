@@ -3,6 +3,7 @@ from __future__ import annotations
 import discord
 import zoneinfo
 import aiohttp
+import asyncio
 import time as pytime
 from discord.ext import commands, tasks
 from discord import app_commands
@@ -27,14 +28,7 @@ class CNU_NOTICE_BOT(commands.Bot):
         
         print("setup_hook 실행됨...")
 
-        # 1) 서비스 초기화
-        try:
-            notices_service.init_bot()
-        except Exception as exc:
-            print(f"DB 세팅을 실패했습니다.\n오류 메세지 : {exc}")
-            return
-
-        # 2) 유틸 함수들 (setup_hook 내부에서 커맨드 핸들러가 쓸 수 있게 클로저로 둠)
+        # 1) 유틸 함수들 (setup_hook 내부에서 커맨드 핸들러가 쓸 수 있게 클로저로 둠)
         async def _send(interaction: discord.Interaction, content: str, *, ephemeral: bool = False):
             if interaction.response.is_done():
                 await interaction.followup.send(content, ephemeral=ephemeral)
@@ -306,54 +300,81 @@ class CNU_NOTICE_BOT(commands.Bot):
             if not settings.site_list:
                 raise Exception("site_list 비었음")
 
-            for i in range(len(settings.site_list)):
-                site_name = settings.site_list[i]
-                print(f"{i+1}번째 사이트 크롤링 중...")
+            for i, site_name in enumerate(settings.site_list, start=1):
+                print(f"{i}번째 사이트 크롤링 중...")
+
                 try:
-                    notices = notices_service.get_message(site_name)
+                    # ✅ blocking 크롤링/requests 작업을 별도 스레드로 보냄
+                    notices = await asyncio.to_thread(notices_service.get_message, site_name)
                 except Exception as exc:
                     print(f"공지 메세지 가져오는 중 오류 발생!\n에러메세지:{exc}")
+                    continue
+
                 if not notices:
                     continue
 
-                follower_channel_ids = subscriptions_service.get_followers(site_name)
+                try:
+                    follower_channel_ids = subscriptions_service.get_followers(site_name)
+                except Exception as exc:
+                    print(f"구독 채널 조회 중 오류 발생!\n에러메세지:{exc}")
+                    continue
+
                 for channel_id in follower_channel_ids:
                     if channel_id is None:
                         print("channel_id is Empty!")
                         continue
+
                     try:
-                        channel = self.get_channel(channel_id) or await self.fetch_channel(channel_id)
+                        channel = self.get_channel(channel_id)
+                        if channel is None:
+                            channel = await self.fetch_channel(channel_id)
 
                         for notice in notices:
                             msg = notice.to_message()
-
-                            # ⚠️ files 구성은 "discord.File 객체 리스트"가 되어야 합니다.
-                            # notices_service.byte_to_image(...)가 File을 반환한다는 가정
                             files: list[discord.File] = []
-                            for img in notice.images:
-                                if img:
-                                    # byte_to_image가 list를 반환이면 extend, 단일 File 반환이면 append
-                                    f = notices_service.byte_to_image(img)
-                                    if isinstance(f, list):
-                                        files.extend(f)
-                                    else:
-                                        files.append(f)
 
-                            if not files:
-                                await channel.send(msg)
-                            elif len(files) == 1:
-                                await channel.send(msg, file=files[0])
-                            else:
-                                await channel.send(msg, files=files)
+                            # ✅ 이미지 바이트 -> discord.File 변환도 to_thread로 분리
+                            for img in notice.images:
+                                if not img:
+                                    continue
+                                try:
+                                    converted = await asyncio.to_thread(
+                                        notices_service.byte_to_image, img
+                                    )
+
+                                    if not converted:
+                                        continue
+                                    if isinstance(converted, list):
+                                        files.extend(converted)
+                                    else:
+                                        files.append(converted)
+
+                                except Exception as exc:
+                                    print(f"이미지 변환 실패: {exc}")
+                                    continue
+
+                            try:
+                                if not files:
+                                    await channel.send(msg)
+                                elif len(files) == 1:
+                                    await channel.send(msg, file=files[0])
+                                else:
+                                    await channel.send(msg, files=files)
+
+                            except discord.HTTPException as e:
+                                print(f"[메시지 전송실패] channel_id={channel_id} err={e}")
 
                     except discord.Forbidden:
                         print(f"[권한없음] channel_id={channel_id}")
                     except discord.NotFound:
                         print(f"[채널없음] channel_id={channel_id}")
                     except discord.HTTPException as e:
-                        print(f"[전송실패] channel_id={channel_id} err={e}")
+                        print(f"[채널 접근/전송실패] channel_id={channel_id} err={e}")
+                    except Exception as exc:
+                        print(f"[알 수 없는 오류] channel_id={channel_id} err={exc}")
 
             print("공지 발송이 완료되었습니다!")
+
         except Exception as exc:
             print(f"예외 발생!! 사유 : {exc}")
 

@@ -13,16 +13,12 @@ import json
 
 
 from config import settings
-from service import users_service, notices_service
+from service import users_service
 from models import User
 
 KST = ZoneInfo("Asia/Seoul")
 
 app = FastAPI()
-
-@app.on_event("startup")
-def startup():
-    notices_service.init_bot()  # 또는 db_manager.init_db()
 
 def _make_flow() -> Flow:
     return Flow.from_client_secrets_file(
