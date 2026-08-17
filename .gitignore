@@ -3,4 +3,5 @@
 __pycache__/
 test.py
 test_bot/
+logs/
 client_secret.json
