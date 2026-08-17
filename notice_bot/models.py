@@ -15,6 +15,7 @@ class Notice(Base):
     site_url: Mapped[str] = mapped_column(String, nullable=False) # 공지의 소속 확인 위한 필드.
     title: Mapped[str] = mapped_column(String, nullable=False)
     date: Mapped[str] = mapped_column(String, nullable=False)
+    notified_claude: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     scraps : Mapped[list["Scrap"]] = relationship(
         "Scrap",
         back_populates="notice",

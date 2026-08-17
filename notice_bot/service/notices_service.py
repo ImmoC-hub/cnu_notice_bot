@@ -36,6 +36,21 @@ def get_message(site_name:str)->list[Notice]:
     return new_notices
 
 
+# 디스코드 봇이 이미 크롤링해서 DB에 넣어둔 공지 중, 클로드 알림으로 아직 안 보낸 것만
+# 골라서 본문까지 채워 돌려준다. (재크롤링/신규판별 없음 — get_message와의 경합 방지)
+def get_pending_claude_notices() -> list[Notice]:
+    pending = db_manager.get_unnotified_claude()
+    for notice in pending:
+        site = db_manager.read_site_by_url(notice.site_url)
+        if site:
+            crawler.get_content(notice, site.content_body_key)
+    return pending
+
+
+def mark_claude_notified(urls: list[str]) -> None:
+    db_manager.mark_notified_claude(urls)
+
+
 from typing import Iterable, Union
 
 BytesLike = Union[bytes, bytearray]

@@ -33,6 +33,12 @@ def init_db():
         conn.execute(
             text("ALTER TABLE sites ADD COLUMN IF NOT EXISTS detail_url_template VARCHAR")
         )
+        conn.execute(
+            text(
+                "ALTER TABLE notices ADD COLUMN IF NOT EXISTS "
+                "notified_claude BOOLEAN NOT NULL DEFAULT FALSE"
+            )
+        )
     print("스키마 마이그레이션 확인 완료!")
 # ==========Notice DB=================== 
 
@@ -84,6 +90,30 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
     new_notices = [current_by_title[t] for t in to_add_titles]
 
     return new_notices
+
+
+# 디스코드 봇이 크롤링해서 DB에 넣어둔 공지들 중, 클로드 알림으로는 아직 안 보낸 것만 조회.
+# (크롤링/신규판별은 get_new가 이미 처리했으므로 여기선 DB만 읽는다 — 중복 크롤링 방지)
+def get_unnotified_claude() -> list[Notice]:
+    with session() as db:
+        notices = db.scalars(
+            select(Notice)
+            .where(Notice.notified_claude == False)
+            .order_by(Notice.date)
+        ).all()
+        return list(notices)
+
+
+def mark_notified_claude(urls: list[str]) -> None:
+    if not urls:
+        return
+    with session() as db:
+        db.execute(
+            update(Notice)
+            .where(Notice.url.in_(urls))
+            .values(notified_claude=True)
+        )
+        db.commit()
 
 
 #======================Subscription DB==========================
@@ -402,7 +432,13 @@ def read_site(site_name:str)->Site|None:
     with session() as db:
         stmt = select(Site).where(Site.site_name == site_name)
         return db.scalars(stmt).one_or_none()
-    
+
+
+def read_site_by_url(url: str) -> Site | None:
+    with session() as db:
+        stmt = select(Site).where(Site.url == url)
+        return db.scalars(stmt).one_or_none()
+
 
 # ============= USER DB ==========================
 
