@@ -1,0 +1,33 @@
+# 라즈베리파이용 systemd 유닛.
+#
+#   sudo cp deploy/cnu-notice-bot.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now cnu-notice-bot
+#
+# 경로와 User는 실제 설치 위치에 맞게 고칠 것.
+[Unit]
+Description=CNU Notice Slack Bot
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/cnu_notice_bot
+Environment=PYTHONUNBUFFERED=1
+Environment=NOTICE_BOT_TRAY=0
+Environment=TZ=Asia/Seoul
+ExecStart=/home/pi/cnu_notice_bot/.venv/bin/python notice_bot/main.py
+
+# 트레이가 없으니 종료는 SIGTERM이 담당한다. (main.py가 받아서 정리한다)
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+Restart=on-failure
+RestartSec=10
+
+StandardOutput=append:/home/pi/cnu_notice_bot/logs/bot.log
+StandardError=append:/home/pi/cnu_notice_bot/logs/bot.log
+
+[Install]
+WantedBy=multi-user.target

@@ -1,20 +1,47 @@
 import json
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from sqlalchemy import select, update, delete, text
+from sqlalchemy import select, update, delete, text, func
 from sqlalchemy.dialects.postgresql import insert
 
 from pathlib import Path
 
-from models import Base,Notice,Guild,Site,Subscription,User
+from models import Base, Notice, Team, Site, Subscription
 
 from config import settings
+
+
+def _migrate_discord_tables(conn):
+    """디스코드 시절의 테이블을 슬랙 스키마와 충돌하지 않게 치워둔다.
+
+    옛 guilds/subscriptions/scraps는 ID가 BigInteger라 슬랙의 'T01ABC' 같은
+    문자열을 담을 수 없고, 디스코드 서버 ID는 슬랙에서 아무 의미가 없어 옮길
+    수도 없다. 지우지 않고 이름만 바꿔두므로 필요하면 백업 테이블에서 꺼내볼
+    수 있다.
+    """
+    old = conn.execute(
+        text(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = 'subscriptions' AND column_name = 'guild_id'"
+        )
+    ).first()
+    if not old:
+        return
+
+    for stmt in (
+        "ALTER TABLE IF EXISTS scraps RENAME TO scraps_discord_backup",
+        "ALTER TABLE IF EXISTS subscriptions RENAME TO subscriptions_discord_backup",
+        "ALTER TABLE IF EXISTS guilds RENAME TO guilds_discord_backup",
+    ):
+        conn.execute(text(stmt))
+
+    print("디스코드 시절 테이블을 *_discord_backup 으로 옮겼습니다.")
 
 
 def init_db():
 
     global session
-    
+
     #PostgreSQL 사용.
     engine = create_engine(settings.db_path, echo=False)
     print("세션만드는 중...")
@@ -24,32 +51,46 @@ def init_db():
         expire_on_commit=False
     )
     print("세션생성완료!")
+
+    # 테이블을 만들기 전에 옛 스키마부터 치운다.
+    with engine.begin() as conn:
+        _migrate_discord_tables(conn)
+
     Base.metadata.create_all(bind=engine)
     print("모델 생성 완료!")
 
-    # create_all은 이미 존재하는 테이블에 새 컬럼을 추가해주지 않으므로,
-    # 나중에 추가된 컬럼은 여기서 직접 보충한다. (기존 데이터는 그대로 유지)
+    # create_all은 이미 존재하는 테이블을 바꿔주지 않으므로 여기서 직접 보충한다.
     with engine.begin() as conn:
         conn.execute(
             text("ALTER TABLE sites ADD COLUMN IF NOT EXISTS detail_url_template VARCHAR")
         )
+        # 클로드 알림 경로를 걷어내면서 쓸모없어진 컬럼.
         conn.execute(
-            text(
-                "ALTER TABLE notices ADD COLUMN IF NOT EXISTS "
-                "notified_claude BOOLEAN NOT NULL DEFAULT FALSE"
-            )
+            text("ALTER TABLE notices DROP COLUMN IF EXISTS notified_claude")
         )
     print("스키마 마이그레이션 확인 완료!")
-# ==========Notice DB=================== 
+
+# ==========Notice DB===================
 
 def reset_db_notice():
-    with session() as db: 
+    with session() as db:
         try:
             db.execute(delete(Notice))
             db.commit()
         except Exception as exc:
             db.rollback()
             print(f"DB 리셋 중 오류발생 : {exc}")
+
+
+def count_notices(list_url:str)->int:
+    """해당 목록으로 저장된 공지 수. (첫 실행인지 판별할 때 쓴다)"""
+    with session() as db:
+        return db.scalar(
+            select(func.count())
+            .select_from(Notice)
+            .where(Notice.site_url==list_url)
+        ) or 0
+
 
 def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
@@ -62,18 +103,17 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
 
         existing_titles = set(db.scalars(select(Notice.title)
                             .where(Notice.site_url==list_url)).all())
-        
+
         to_add_titles = current_titles - existing_titles
         to_remove_titles = existing_titles - current_titles
 
-        
         if to_remove_titles:
             db.execute(
                 delete(Notice)
                 .where(Notice.site_url==list_url)
                 .where(Notice.title.in_(to_remove_titles))
             )
-        
+
         for new in to_add_titles:
             notice = current_by_title[new]
             db.add(
@@ -84,46 +124,53 @@ def get_new(list_url:str, current:list[Notice])->list[Notice]:
                     date=notice.date
                 )
             )
-        
+
         db.commit()
-    
+
     new_notices = [current_by_title[t] for t in to_add_titles]
 
     return new_notices
 
 
-# 디스코드 봇이 크롤링해서 DB에 넣어둔 공지들 중, 클로드 알림으로는 아직 안 보낸 것만 조회.
-# (크롤링/신규판별은 get_new가 이미 처리했으므로 여기선 DB만 읽는다 — 중복 크롤링 방지)
-def get_unnotified_claude() -> list[Notice]:
-    with session() as db:
-        notices = db.scalars(
-            select(Notice)
-            .where(Notice.notified_claude == False)
-            .order_by(Notice.date)
-        ).all()
-        return list(notices)
+def get_new_feed(feed_key:str, items:list[Notice])->list[Notice]:
+    """피드 항목 중 아직 안 보낸 것만 돌려주고, 보낸 것으로 기록한다.
 
-
-def mark_notified_claude(urls: list[str]) -> None:
-    if not urls:
-        return
+    크롤러용 get_new과 달리 목록에서 빠진 항목을 지우지 않는다. 피드는 매번
+    내용이 통째로 바뀌기 때문에, 지웠다가는 예전 항목이 다시 올라왔을 때
+    또 발송된다.
+    """
     with session() as db:
-        db.execute(
-            update(Notice)
-            .where(Notice.url.in_(urls))
-            .values(notified_claude=True)
-        )
+
+        existing = set(db.scalars(select(Notice.url)
+                        .where(Notice.site_url==feed_key)).all())
+
+        new_items = []
+        for item in items:
+            if item.url in existing:
+                continue
+            existing.add(item.url)  # 같은 피드 안의 중복 id도 한 번만 보낸다
+            new_items.append(item)
+            db.add(
+                Notice(
+                    site_url=feed_key,
+                    url=item.url,
+                    title=item.title,
+                    date=item.date,
+                )
+            )
+
         db.commit()
 
+    return new_items
 
 #======================Subscription DB==========================
 
-def subscribe(guild_id:int, site_name:str, enabled:bool)->str:
+def subscribe(team_id:str, site_name:str, enabled:bool)->str:
     with session() as db:
         try:
             db.execute(
                 update(Subscription)
-                .where(Subscription.guild_id==guild_id)
+                .where(Subscription.team_id==team_id)
                 .where(Subscription.site_name==site_name)
                 .values(enabled=enabled)
             )
@@ -131,127 +178,109 @@ def subscribe(guild_id:int, site_name:str, enabled:bool)->str:
         except Exception as exc:
             db.rollback()
             print(f"subscribe() 중 오류 발생: {exc}")
-            return f"**{site_name}** 의 구독 중 오류가 발생했습니다."
+            return f"*{site_name}* 의 구독 설정 중 오류가 발생했습니다."
         if enabled:
-            return f"**{site_name}**의 공지를 구독했습니다.\n이제부터 해당 사이트의 공지를 수신합니다."
+            return f"*{site_name}*의 공지를 구독했습니다."
         else:
-            return f"**{site_name}**의 공지를 구독 해제했습니다.\n이제부터 해당 사이트의 공지를 수신하지 않습니다."
+            return f"*{site_name}*의 공지를 구독 해제했습니다."
 
 
-def read_subscription(guild_id:int, site_name:str):
-    stmt = select(Subscription).where(Subscription.guild_id==guild_id).where(Subscription.site_name==site_name)
+def read_subscription(team_id:str, site_name:str):
+    stmt = (select(Subscription)
+            .where(Subscription.team_id==team_id)
+            .where(Subscription.site_name==site_name))
     with session() as db:
-        sub = db.scalars(stmt).one_or_none()
-        return sub
+        return db.scalars(stmt).one_or_none()
 
-def set_channel(guild_id:int, site_name:str, channel_id:int):
+
+def set_channel(team_id:str, site_name:str, channel_id:str):
     with session() as db:
         try:
             db.execute(
                 update(Subscription)
-                .where(Subscription.guild_id==guild_id)
+                .where(Subscription.team_id==team_id)
                 .where(Subscription.site_name==site_name)
                 .values(channel_id=channel_id)
             )
             db.commit()
         except Exception as exc:
             db.rollback()
-            print(f"change_channel() 중 오류 발생: {exc}")
-            return f"**{site_name}**의 공지 수신 채널 변경 중 오류가 발생했습니다."
-        return f"**{site_name}**의 공지 수신 채널을 변경했습니다.\n현재 채널 : "
+            print(f"set_channel() 중 오류 발생: {exc}")
+            return f"*{site_name}*의 공지 수신 채널 변경 중 오류가 발생했습니다."
+        return f"*{site_name}*의 공지 수신 채널을 <#{channel_id}> 로 변경했습니다."
+
 
 def get_subscribers_by_site(site_name:str)->list[Subscription]:
     with session() as db:
         stmt = (select(Subscription)
-                .join(Guild, Guild.guild_id == Subscription.guild_id)
+                .join(Team, Team.team_id == Subscription.team_id)
                 .where(Subscription.site_name==site_name)
                 .where(Subscription.enabled.is_(True))
-                .where(Guild.agreement.is_(True)))
-        subscribers=list(db.scalars(stmt).all())
-        return subscribers
-    
-def get_sites_by_subscriber(guild_id:int)->list[Subscription]:
+                .where(Team.agreement.is_(True)))
+        return list(db.scalars(stmt).all())
+
+
+def get_sites_by_subscriber(team_id:str)->list[Subscription]:
     with session() as db:
-        stmt = (
-            select(Subscription)
-            .where(Subscription.guild_id==guild_id))
-        enabled = list(db.scalars(stmt).all())
-        return enabled
-    
+        stmt = select(Subscription).where(Subscription.team_id==team_id)
+        return list(db.scalars(stmt).all())
 
-# ==========Guild DB=================== 
 
-def read_guilds_list()->set[int]:
+# ==========Team DB===================
+
+def read_team(team_id:str)->Team|None:
     with session() as db:
-        existing_guilds=set(db.scalars(select(Guild.guild_id)).all())
-        return existing_guilds
+        stmt = select(Team).where(Team.team_id==team_id)
+        return db.scalars(stmt).one_or_none()
 
-def read_guild(guild_id:int)->Guild|None:
-    with session() as db:
-        stmt = select(Guild).where(Guild.guild_id==guild_id)
-        guild = db.scalars(stmt).one_or_none()
-        if guild: return guild
-        else : return None
 
-def create_guild(guild_id:int,channel_id:int)->str:
-    stmt_guild = insert(Guild).values(
-        guild_id=guild_id,
+def create_team(team_id:str, channel_id:str)->str:
+    stmt_team = insert(Team).values(
+        team_id=team_id,
         channel_id=channel_id,
         agreement=True
     ).on_conflict_do_nothing()
 
     with session() as db:
         try:
-            db.execute(stmt_guild)
+            db.execute(stmt_team)
             site_list = list(db.scalars(select(Site.site_name)).all())
             for site_name in site_list:
-                if site_name in settings.base_site:
-                    stmt_sub_t = insert(Subscription).values(
-                        guild_id=guild_id,
-                        site_name=site_name,
-                        channel_id=channel_id,
-                        enabled=True
-                    ).on_conflict_do_nothing()
-                    db.execute(stmt_sub_t)
-                else:
-                    stmt_sub_f = insert(Subscription).values(
-                        guild_id=guild_id,
-                        site_name=site_name,
-                        channel_id=channel_id,
-                        enabled=False
-                    ).on_conflict_do_nothing()
-
-                    db.execute(stmt_sub_f)
+                stmt_sub = insert(Subscription).values(
+                    team_id=team_id,
+                    site_name=site_name,
+                    channel_id=channel_id,
+                    enabled=site_name in settings.base_site,
+                ).on_conflict_do_nothing()
+                db.execute(stmt_sub)
             db.commit()
             return "등록이 정상완료되었습니다."
         except Exception as exc:
             db.rollback()
-            print(f"유저 추가 중 오류 발생! : {exc}")
+            print(f"워크스페이스 추가 중 오류 발생! : {exc}")
             return "등록에 실패했습니다."
 
-def delete_guild(guild_id:int):
+
+def delete_team(team_id:str):
     with session() as db:
-        try:    
-            db.execute(delete(Guild).where(Guild.guild_id==guild_id))
+        try:
+            db.execute(delete(Team).where(Team.team_id==team_id))
             db.commit()
         except Exception as exc:
             db.rollback()
-            print(f"유저 삭제 중 오류 발생! : {exc}")
+            print(f"워크스페이스 삭제 중 오류 발생! : {exc}")
 
-def read_receive(guild_id:int)->bool|None:
-    with session() as db:
-        return db.scalar(select(Guild.agreement).where(Guild.guild_id==guild_id))
-    
-def read_all_receiver()->list[Guild]:
-    with session() as db:
-        stmt = select(Guild).where(Guild.agreement.is_(True))
-        return list(db.scalars(stmt).all())
 
-def update_receive(guild_id:int, agreement:bool):
+def read_receive(team_id:str)->bool|None:
+    with session() as db:
+        return db.scalar(select(Team.agreement).where(Team.team_id==team_id))
+
+
+def update_receive(team_id:str, agreement:bool):
     with session() as db:
         try:
-            db.execute(update(Guild)
-                    .where(Guild.guild_id==guild_id)
+            db.execute(update(Team)
+                    .where(Team.team_id==team_id)
                     .values(agreement=agreement)
                     )
             db.commit()
@@ -259,46 +288,48 @@ def update_receive(guild_id:int, agreement:bool):
             db.rollback()
             print(f"전체 수신 여부 수정 중 오류 발생!\n{exc}")
 
-def read_base_channel(guild_id:int)->int|None:
-    with session() as db:
-        return db.scalar(select(Guild.channel_id).where(Guild.guild_id==guild_id))
 
-def change_base_channel(guild_id:int,channel_id:int)->str:
+def read_base_channel(team_id:str)->str|None:
+    with session() as db:
+        return db.scalar(select(Team.channel_id).where(Team.team_id==team_id))
+
+
+def change_base_channel(team_id:str, channel_id:str)->str:
     with session() as db:
         try:
             current = db.scalar(
-                select(Guild.channel_id)
-                .where(Guild.guild_id==guild_id)
+                select(Team.channel_id)
+                .where(Team.team_id==team_id)
                 )
             db.execute(
-                update(Guild)
-                .where(Guild.guild_id==guild_id)
+                update(Team)
+                .where(Team.team_id==team_id)
                 .values(channel_id=channel_id)
                 )
             db.execute(
                 update(Subscription)
-                .where(Subscription.guild_id==guild_id)
+                .where(Subscription.team_id==team_id)
                 .where(Subscription.channel_id==current)
-                .values(channel_id=channel_id)    
+                .values(channel_id=channel_id)
                 )
             db.commit()
-            return "기본 채널을 변경했습니다."
-        
+            return f"기본 채널을 <#{channel_id}> 로 변경했습니다."
+
         except Exception as exc:
             db.rollback()
             print(f"수신 채널 수정 중 오류 발생!\n{exc}")
             return "기본 채널 변경에 실패했습니다."
-        
-    
+
+
 #=================================Site DB================================
 
 def reset_db_site():
     try:
-        text = Path(settings.json_path).read_text(encoding="utf-8")
+        raw = Path(settings.json_path).read_text(encoding="utf-8")
     except Exception as exc:
         print(f"json 불러오는 도중 문제 발생! 에러 메세지 : {exc}")
         return
-    data = json.loads(text)
+    data = json.loads(raw)
     items = [Site(**item) for item in data["sites"]]
     if not items: print("JSON 파일이 비었습니다.")
     with session() as db:
@@ -310,9 +341,10 @@ def reset_db_site():
             db.rollback()
             print(f"Site 리셋 중 오류: {exc}")
 
+
 def update_db_site_all():
-    text = Path(settings.json_path).read_text(encoding="utf-8")
-    data = json.loads(text)
+    raw = Path(settings.json_path).read_text(encoding="utf-8")
+    data = json.loads(raw)
     items = [Site(**item) for item in data["sites"]]
     if not items: print("JSON 파일이 비었습니다.")
     with session() as db:
@@ -337,14 +369,15 @@ def update_db_site_all():
             db.commit()
         except Exception as exc:
             db.rollback()
-            print(f"Site 리셋 중 오류: {exc}")
+            print(f"Site 갱신 중 오류: {exc}")
+
 
 def add_site(site: Site) -> None:
-    """새 사이트를 upsert하고, 기존 모든 길드에 대해 구독 row를 만들어준다.
+    """새 사이트를 upsert하고, 기존 모든 워크스페이스에 대해 구독 row를 만들어준다.
 
     사이트 하나 추가하겠다고 sites 테이블 전체를 지웠다 다시 채우면(reset_db_site)
-    FK cascade 때문에 모든 길드의 구독 설정까지 같이 날아가므로, 그 대신 이 함수로
-    site 하나만 upsert하고 부족한 Subscription row만 채워 넣는다.
+    FK cascade 때문에 모든 워크스페이스의 구독 설정까지 같이 날아가므로, 그 대신
+    이 함수로 site 하나만 upsert하고 부족한 Subscription row만 채워 넣는다.
     """
     with session() as db:
         try:
@@ -369,13 +402,13 @@ def add_site(site: Site) -> None:
             )
             db.execute(stmt_site)
 
-            guilds = list(db.scalars(select(Guild)).all())
+            teams = list(db.scalars(select(Team)).all())
             enabled = site.site_name in settings.base_site
-            for guild in guilds:
+            for team in teams:
                 stmt_sub = insert(Subscription).values(
-                    guild_id=guild.guild_id,
+                    team_id=team.team_id,
                     site_name=site.site_name,
-                    channel_id=guild.channel_id,
+                    channel_id=team.channel_id,
                     enabled=enabled,
                 ).on_conflict_do_nothing()
                 db.execute(stmt_sub)
@@ -425,8 +458,8 @@ def upsert_site_json(site: Site) -> None:
 
 def read_all_site_name()->list[str]:
     with session() as db:
-        sites = list(db.scalars(select(Site.site_name)).all())
-        return sites
+        return list(db.scalars(select(Site.site_name)).all())
+
 
 def read_site(site_name:str)->Site|None:
     with session() as db:
@@ -438,26 +471,3 @@ def read_site_by_url(url: str) -> Site | None:
     with session() as db:
         stmt = select(Site).where(Site.url == url)
         return db.scalars(stmt).one_or_none()
-
-
-# ============= USER DB ==========================
-
-def create_user(user:User):
-    stmt_insert=insert(User).values(
-        user_id=user.user_id,
-        google_refresh_token=user.google_refresh_token,
-        google_access_token=user.google_access_token,
-        google_token_expiry=user.google_token_expiry,
-        linked_at=user.linked_at
-    ).on_conflict_do_nothing()
-
-    with session() as db:
-        db.execute(stmt_insert)
-        db.commit()
-    
-
-def read_one_user(user_id:int)->User:
-    stmt_select=select(User).where(User.user_id == user_id)
-    
-    with session() as db:
-        return db.scalars(stmt_select).one_or_none()

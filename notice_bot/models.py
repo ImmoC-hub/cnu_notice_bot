@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship,reconstructor
-from sqlalchemy import String, BigInteger, Boolean, ForeignKey
+from dataclasses import dataclass, field
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, reconstructor
+from sqlalchemy import String, Boolean, ForeignKey
 from typing import ClassVar
+
 
 class Base(DeclarativeBase):
     pass
@@ -15,7 +16,6 @@ class Notice(Base):
     site_url: Mapped[str] = mapped_column(String, nullable=False) # 공지의 소속 확인 위한 필드.
     title: Mapped[str] = mapped_column(String, nullable=False)
     date: Mapped[str] = mapped_column(String, nullable=False)
-    notified_claude: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     scraps : Mapped[list["Scrap"]] = relationship(
         "Scrap",
         back_populates="notice",
@@ -31,37 +31,28 @@ class Notice(Base):
         self.images = None
         self.files = None
 
-    def to_message(self)->tuple[str,list[bytes]|None]:
-        
-        content = self.content or ""
-        if len(content) > 1800:
-            content="본문이 너무 깁니다. URL을 눌러 확인해주세요."
 
-        msg = (
-                f"**제목** : {self.title}\n"
-                f"**등록일** : {self.date}\n"
-                f"**URL** : {self.url}\n\n"
-                f"\n{content}"
-        )
+class Team(Base):
+    """슬랙 워크스페이스. (디스코드의 Guild에 대응)
 
-        return msg
-
-class Guild(Base):
-    __tablename__ = "guilds"
-    guild_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    슬랙의 워크스페이스/채널 ID는 'T01ABC', 'C01ABC' 같은 문자열이라
+    디스코드 시절의 BigInteger를 그대로 쓸 수 없다.
+    """
+    __tablename__ = "teams"
+    team_id: Mapped[str] = mapped_column(String, primary_key=True)
+    channel_id: Mapped[str] = mapped_column(String, nullable=False)
     agreement: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     subscriptions: Mapped[list["Subscription"]] = relationship(
         "Subscription",
-        back_populates="guild",
+        back_populates="team",
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
 
     scraps : Mapped[list["Scrap"]] = relationship(
         "Scrap",
-        back_populates="guild",
+        back_populates="team",
         cascade="all, delete-orphan",
         passive_deletes=True,
         )
@@ -90,71 +81,78 @@ class Site(Base):
 class Subscription(Base):
     __tablename__ = "subscriptions"
 
-    guild_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("guilds.guild_id", ondelete="CASCADE"),
+    team_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("teams.team_id", ondelete="CASCADE"),
         primary_key=True,
     )
 
-    site_name: Mapped[str] = mapped_column(   # ✅ 컬럼 이름 변경(충돌 방지)
+    site_name: Mapped[str] = mapped_column(
         String,
         ForeignKey("sites.site_name", ondelete="CASCADE"),
         primary_key=True,
     )
 
-    channel_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    channel_id: Mapped[str] = mapped_column(String, nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
-    guild: Mapped["Guild"] = relationship("Guild", back_populates="subscriptions")
+    team: Mapped["Team"] = relationship("Team", back_populates="subscriptions")
     site: Mapped["Site"] = relationship("Site", back_populates="subscriptions")
+
 
 class Scrap(Base):
     __tablename__="scraps"
-    
-    guild_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("guilds.guild_id", ondelete="CASCADE"),
+
+    team_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("teams.team_id", ondelete="CASCADE"),
         primary_key=True,
     )
-    url: Mapped[str] = mapped_column(   # ✅ 컬럼 이름 변경(충돌 방지)
+    url: Mapped[str] = mapped_column(
         String,
         ForeignKey("notices.url", ondelete="CASCADE"),
         primary_key=True,
     )
 
-    guild: Mapped["Guild"] = relationship("Guild", back_populates="scraps")
+    team: Mapped["Team"] = relationship("Team", back_populates="scraps")
     notice: Mapped["Notice"] = relationship("Notice", back_populates="scraps")
-
-
-class User(Base):
-    __tablename__ = "users"
-
-    user_id:Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    google_refresh_token:Mapped[str] = mapped_column(String,nullable=False)
-    google_access_token:Mapped[str] = mapped_column(String,nullable=True)
-    google_token_expiry:Mapped[str] = mapped_column(String,nullable=True)
-    linked_at:Mapped[str] = mapped_column(String, nullable=False)
 
 
 @dataclass
 class Setting:
-    discord_bot_token: str
+    # 슬랙
+    slack_bot_token: str
+    slack_app_token: str
+    slack_command: str
+    admin_team_id: str
+    admin_channel_id: str
+
     db_path: str
     json_path: str
-    test_guild_id: int
-    test_channel_id: int
     request_headers: dict[str, str]
     base_site: list[str]
-    client_secret_path: str
-    web_url: str
-    google_scopes: list[str]
-    ollama_url: str
-    ollama_model: str
-    ollama_timeout: int
-    ollama_registration_timeout: int
+
+    # 요약 LLM (외부 API)
+    llm_api_key: str
+    llm_model: str
+    llm_timeout: int
+
+    # 사이버캠퍼스(로그인 필요) — 개인 계정 기반이라 DM으로만 보낸다.
+    cyber_enabled: bool = False
+    cyber_user_id: str = ""
+    cyber_password: str = ""
+    cyber_use_cnu_auth: bool = True
+    cyber_list_limit: int = 20
+    cyber_dm_user_ids: list[str] = field(default_factory=list)
+
+    # 클로드 루틴이 슬랙 인박스 채널에 올려두는 요약 피드
+    feed_enabled: bool = False
+    feed_inbox_channel_id: str = ""
+    feed_inbox_author_ids: list[str] = field(default_factory=list)
+    feed_channel_ids: list[str] = field(default_factory=list)
+    feed_history_limit: int = 20
 
     site_list: list[str] | None = None
 
     def set_site_list(self, sites: list[str]):
         self.site_list = sites
-

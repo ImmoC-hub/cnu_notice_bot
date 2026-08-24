@@ -3,7 +3,7 @@ from __future__ import annotations
 import json as json_lib
 import re
 
-import requests
+import anthropic
 from bs4 import BeautifulSoup
 
 from config import settings
@@ -11,6 +11,31 @@ from config import settings
 
 class LLMError(Exception):
     pass
+
+
+_client: anthropic.Anthropic | None = None
+
+
+def _get_client() -> anthropic.Anthropic:
+    """API 클라이언트 하나를 만들어 계속 재사용한다. (커넥션 재활용)"""
+    global _client
+    if _client is None:
+        if not settings.llm_api_key:
+            raise LLMError(
+                "ANTHROPIC_API_KEY가 비어 있습니다. .env에 키를 넣어주세요."
+            )
+        _client = anthropic.Anthropic(
+            api_key=settings.llm_api_key,
+            timeout=float(settings.llm_timeout),
+        )
+    return _client
+
+
+def _text_of(response) -> str:
+    """응답에서 텍스트 블록만 이어붙인다."""
+    return "".join(
+        block.text for block in response.content if block.type == "text"
+    ).strip()
 
 
 SYSTEM_PROMPT = "너는 대학교 공지사항을 한 문장으로 요약해주는 비서야."
@@ -37,33 +62,29 @@ def summarize(title: str, content: str) -> str:
         print(f"[LLM] 본문이 길어 {_SUMMARY_INPUT_LIMIT}자로 잘라서 보냅니다 (원본 {len(content)}자)")
         content = content[:_SUMMARY_INPUT_LIMIT]
 
-    payload = {
-        "model": settings.ollama_model,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": _build_prompt(title, content)},
-        ],
-        "stream": False,
-        # Ollama 기본 num_ctx는 4096이라 긴 공지는 앞부분(지시문)이 잘린다.
-        "options": {"num_ctx": 8192},
-    }
-
-    print(f"[LLM] Ollama에 요약 요청 전송 중... (model={settings.ollama_model})")
+    print(f"[LLM] 요약 요청 전송 중... (model={settings.llm_model})")
     try:
-        response = requests.post(
-            f"{settings.ollama_url.rstrip('/')}/api/chat",
-            json=payload,
-            timeout=settings.ollama_timeout,
+        response = _get_client().messages.create(
+            model=settings.llm_model,
+            max_tokens=512,  # 한 문장 요약이라 이 이상 필요 없다.
+            system=SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": _build_prompt(title, content)}],
         )
-        response.raise_for_status()
-        data = response.json()
+    except LLMError:
+        raise
     except Exception as exc:
-        raise LLMError(f"로컬 LLM 요청 실패: {exc}") from exc
+        raise LLMError(f"요약 API 요청 실패: {exc}") from exc
 
     print("[LLM] 응답 수신, 파싱 중...")
-    summary = (data.get("message") or {}).get("content", "").strip()
+    summary = _text_of(response)
     if not summary:
-        raise LLMError("로컬 LLM 응답이 비어있습니다.")
+        raise LLMError("요약 API 응답이 비어있습니다.")
+
+    usage = getattr(response, "usage", None)
+    if usage is not None:
+        print(
+            f"[LLM] 토큰 사용량 입력 {usage.input_tokens} / 출력 {usage.output_tokens}"
+        )
 
     print(f"[LLM] 요약 완료 ({len(summary)}자)")
     return summary
@@ -320,40 +341,35 @@ def infer_site_selectors(list_html: str, detail_html: str) -> dict[str, str]:
     prompt = _build_selector_prompt(date_candidates, body_candidates)
     print(f"[LLM] 프롬프트 길이 {len(prompt)}자 (예전엔 HTML 통째로 3만자+였음)")
 
-    payload = {
-        "model": settings.ollama_model,
-        "messages": [
-            {"role": "system", "content": SELECTOR_SYSTEM_PROMPT},
-            {"role": "user", "content": prompt},
-        ],
-        "stream": False,
-        # 키 이름을 스키마로 강제해 엉뚱한 JSON이 나오는 것을 막는다.
-        "format": {
-            "type": "object",
-            "properties": {
-                "list_date_key": {"type": "string"},
-                "content_body_key": {"type": "string"},
-            },
-            "required": ["list_date_key", "content_body_key"],
-        },
-        "options": {"temperature": 0, "num_ctx": 8192},
-    }
-
-    print(f"[LLM] Ollama에 셀렉터 선택 요청 전송 중... (model={settings.ollama_model})")
+    print(f"[LLM] 셀렉터 선택 요청 전송 중... (model={settings.llm_model})")
     try:
-        response = requests.post(
-            f"{settings.ollama_url.rstrip('/')}/api/chat",
-            json=payload,
-            timeout=settings.ollama_registration_timeout,
+        response = _get_client().messages.create(
+            model=settings.llm_model,
+            max_tokens=512,
+            system=SELECTOR_SYSTEM_PROMPT,
+            messages=[{"role": "user", "content": prompt}],
+            # 키 이름을 스키마로 강제해 엉뚱한 JSON이 나오는 것을 막는다.
+            output_config={
+                "format": {
+                    "type": "json_schema",
+                    "schema": {
+                        "type": "object",
+                        "properties": {
+                            "list_date_key": {"type": "string"},
+                            "content_body_key": {"type": "string"},
+                        },
+                        "required": ["list_date_key", "content_body_key"],
+                        "additionalProperties": False,
+                    },
+                }
+            },
         )
-        response.raise_for_status()
-        data = response.json()
     except Exception as exc:
         print(f"[LLM] 요청 실패 → 코드가 뽑은 후보로 대체합니다: {exc}")
         return fallback
 
     print("[LLM] 응답 파싱 중...")
-    raw = (data.get("message") or {}).get("content", "").strip()
+    raw = _text_of(response)
     raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
 
     try:

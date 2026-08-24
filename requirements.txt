@@ -1,59 +1,33 @@
-aiohappyeyeballs==2.6.1
-aiohttp==3.13.3
-aiosignal==1.4.0
-annotated-doc==0.0.4
-annotated-types==0.7.0
-anyio==4.12.1
-attrs==25.4.0
-beautifulsoup4==4.12.3
-certifi==2026.1.4
-cffi==2.0.0
-charset-normalizer==3.4.4
-click==8.3.1
-colorama==0.4.6
-cryptography==46.0.5
-discord.py==2.6.4
-fastapi==0.133.0
-frozenlist==1.8.0
-google-api-core==2.30.0
-google-api-python-client==2.190.0
-google-auth==2.48.0
-google-auth-httplib2==0.3.0
-google-auth-oauthlib==1.2.4
-googleapis-common-protos==1.72.0
-greenlet==3.3.1
-h11==0.16.0
-httplib2==0.31.2
-idna==3.11
-lxml==5.3.0
-multidict==6.7.1
-oauthlib==3.3.1
-propcache==0.4.1
-proto-plus==1.27.1
-protobuf==6.33.5
-psycopg==3.3.3
-psycopg-binary==3.3.3
-pyasn1==0.6.2
-pyasn1_modules==0.4.2
-pycparser==3.0
-pydantic==2.12.5
-pydantic_core==2.41.5
-pyparsing==3.3.2
-python-dateutil==2.9.0.post0
-python-dotenv==1.2.1
-requests==2.32.3
-requests-oauthlib==2.0.0
-rsa==4.9.1
-six==1.17.0
-soupsieve==2.8.3
+# 직접 쓰는 패키지만 적는다. (하위 의존성은 pip이 알아서 끌어온다)
+#
+# 라즈베리파이(64bit Raspberry Pi OS Bookworm 이상, Python 3.11+)에서
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+# 로 그대로 설치된다.
+# 32bit(armhf)라면 psycopg-binary 휠이 없으므로
+#   sudo apt install -y libpq5 libpq-dev
+# 후에 아래 psycopg[binary] 를 psycopg 로 바꿔서 설치한다.
+
+# 슬랙 봇 (Socket Mode) — slack-sdk, aiohttp를 함께 끌어온다
+slack-bolt==1.21.2
+
+# 공지 요약 LLM
+anthropic>=0.40
+
+# DB
 SQLAlchemy==2.0.36
-starlette==0.52.1
-typing-inspection==0.4.2
-typing_extensions==4.15.0
-tzdata==2025.3
-uritemplate==4.2.0
-urllib3==2.6.3
-uvicorn==0.41.0
-yarl==1.22.0
+psycopg[binary]==3.3.3
+
+# 크롤링
+requests==2.32.3
+beautifulsoup4==4.12.3
+lxml==5.3.0
+
+# 사이버캠퍼스 로그인(비밀번호 암호화)
+cryptography==46.0.5
+
+# 설정
+python-dotenv==1.2.1
+
+# 윈도우 트레이 아이콘 전용. 라즈베리파이에서는 자동으로 꺼지므로 없어도 된다.
 pystray==0.19.5
 pillow==12.3.0
