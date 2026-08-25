@@ -9,6 +9,7 @@
 
 # 슬랙 봇 (Socket Mode) — slack-sdk, aiohttp를 함께 끌어온다
 slack-bolt==1.21.2
+aiohttp
 
 # 공지 요약 LLM
 anthropic>=0.40

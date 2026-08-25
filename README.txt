@@ -52,20 +52,6 @@
     - DB의 워크스페이스/채널 ID가 문자열로 바뀜.
 
 
-[실행 방법 - 윈도우]
-
-- run_hidden.vbs : 콘솔 창 없이 백그라운드로 실행. 출력은 logsot.log 에 쌓인다.
-                   이미 실행 중이면 중복 실행하지 않는다.
-                   실행하면 시스템 트레이에 아이콘이 뜬다.
-                   (우클릭 : 로그 보기 / 로그 폴더 열기 / 종료)
-- stop.bat       : 백그라운드로 돌고 있는 봇 종료. (트레이 메뉴의 '종료'와 동일)
-- status.bat     : 실행 여부 + 최근 로그 20줄 확인.
-- run.bat        : 콘솔 창을 띄우고 실행 (디버깅용).
-
-윈도우 시작 시 자동 실행하려면 win+R 에 shell:startup 을 입력하고,
-열린 폴더에 run_hidden.vbs 의 바로 가기를 넣으면 된다.
-
-
 [실행 방법 - 라즈베리파이]
 
   sudo systemctl start   cnu-notice-bot     # 실행
@@ -101,8 +87,9 @@
        코드가 `str | None` 문법을 쓰므로 Python 3.10 미만에서는 돌지 않는다.
 
 1) 데스크톱에서 DB 뽑기 — notices(중복 방지 기록)와 sites(셀렉터)만 옮긴다.
+   teams/subscriptions는 디스코드 시절 ID라 슬랙에서 의미가 없어 새로 만든다.
 
-   powershell -ExecutionPolicy Bypass -File scripts\dump_for_pi.ps1 -DbUser <유저>
+   pg_dump -U <유저> -h 127.0.0.1 -d notice_bot -t notices -t sites --no-owner --no-acl -f notices_sites.sql
 
    * DB를 옮기지 않고 새로 시작하면 각 사이트 1페이지 전체가 '새 공지'로
      잡혀서 한꺼번에 발송된다. 반드시 옮길 것.
