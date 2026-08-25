@@ -15,7 +15,7 @@
         },
         {
             "site_name": "컴인_사업단소식",
-            "url": "https://swuniv.cnu.ac.kr/swuniv/community/notice.do",
+            "url": "https://computer.cnu.ac.kr/computer/notice/project.do",
             "list_date_key": ".b-date",
             "content_body_key": ".fr-view"
         },

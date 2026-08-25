@@ -49,6 +49,7 @@
     - 요약 LLM을 로컬 Ollama -> Claude API(claude-haiku-4-5)로 교체.
     - 구글 캘린더/웹서버(FastAPI) 폐기.
     - 클로드 알림 경로(claude_notify_cli.py) 삭제.
+    - 윈도우 시스템 트레이 아이콘 삭제.
     - DB의 워크스페이스/채널 ID가 문자열로 바뀜.
 
 
@@ -60,7 +61,7 @@
   journalctl -u cnu-notice-bot -f           # 로그 (logs/bot.log 에도 쌓인다)
 
 유닛 파일은 deploy/cnu-notice-bot.service 에 있다.
-트레이는 NOTICE_BOT_TRAY=0 으로 꺼져 있고, 종료는 systemd가 보내는 SIGTERM이 담당한다.
+종료는 systemd가 보내는 SIGTERM이 담당한다.
 
 
 [슬랙 앱 준비 (최초 1회)]
@@ -107,6 +108,8 @@
    cd ~/cnu_notice_bot && python3 -m venv .venv
    .venv/bin/pip install -r requirements.txt
    # .env 는 git에 없으므로 따로 복사한 뒤 DB_PATH 를 파이 쪽 값으로 고친다.
+   # JSON_PATH 는 비워두면 notice_bot/sites_info.json 을 알아서 잡는다.
+   # (윈도우에서 쓰던 notice_bot\sites_info.json 같은 값이 남아 있으면 지울 것)
    mkdir -p logs
 
 4) 서비스 등록

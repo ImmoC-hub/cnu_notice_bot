@@ -15,11 +15,10 @@ Type=simple
 User=pi
 WorkingDirectory=/home/pi/cnu_notice_bot
 Environment=PYTHONUNBUFFERED=1
-Environment=NOTICE_BOT_TRAY=0
 Environment=TZ=Asia/Seoul
 ExecStart=/home/pi/cnu_notice_bot/.venv/bin/python notice_bot/main.py
 
-# 트레이가 없으니 종료는 SIGTERM이 담당한다. (main.py가 받아서 정리한다)
+# 종료는 SIGTERM이 담당한다. (main.py가 받아서 정리한다)
 KillSignal=SIGTERM
 TimeoutStopSec=30
 

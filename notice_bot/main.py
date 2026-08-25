@@ -5,7 +5,6 @@ import signal
 
 from config import settings
 from presentation.slack_bot import CNU_NOTICE_BOT
-from presentation.tray import start_tray
 from service import notices_service
 
 
@@ -34,7 +33,7 @@ def _check_settings() -> bool:
 
 
 def _install_signal_handlers(loop: asyncio.AbstractEventLoop, shutdown: asyncio.Event):
-    """systemd stop(SIGTERM)이나 Ctrl+C를 트레이 '종료'와 같은 경로로 처리한다."""
+    """systemd stop(SIGTERM)이나 Ctrl+C를 종료 이벤트로 넘긴다."""
     for sig in (signal.SIGINT, signal.SIGTERM):
         try:
             loop.add_signal_handler(sig, shutdown.set)
@@ -51,10 +50,8 @@ async def main():
 
     notice_bot = CNU_NOTICE_BOT()
 
-    # 트레이 메뉴의 '종료'는 다른 스레드에서 불리므로 루프로 넘겨준다.
     loop = asyncio.get_running_loop()
     shutdown = asyncio.Event()
-    icon = start_tray(lambda: loop.call_soon_threadsafe(shutdown.set))
     _install_signal_handlers(loop, shutdown)
 
     bot_task = asyncio.create_task(notice_bot.start(), name="slack-bot")
@@ -64,7 +61,7 @@ async def main():
     tasks = [bot_task, scheduler_task, shutdown_task]
 
     try:
-        # 셋 중 하나라도 끝나면(= 봇이 죽거나 종료를 눌렀으면) 나머지를 정리한다.
+        # 셋 중 하나라도 끝나면(= 봇이 죽거나 종료 신호를 받았으면) 나머지를 정리한다.
         await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
 
         await notice_bot.close()
@@ -78,8 +75,6 @@ async def main():
             if task.done() and not task.cancelled():
                 task.result()  # 예외가 있었다면 여기서 드러난다
     finally:
-        if icon is not None:
-            icon.stop()
         await notice_bot.close()
 
 

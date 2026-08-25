@@ -16,12 +16,6 @@ class Notice(Base):
     site_url: Mapped[str] = mapped_column(String, nullable=False) # 공지의 소속 확인 위한 필드.
     title: Mapped[str] = mapped_column(String, nullable=False)
     date: Mapped[str] = mapped_column(String, nullable=False)
-    scraps : Mapped[list["Scrap"]] = relationship(
-        "Scrap",
-        back_populates="notice",
-        cascade="all, delete-orphan",
-        passive_deletes=True,
-        )
     content: ClassVar[str] = ""
     images: ClassVar[list[bytes]] = []
     files: ClassVar[list[bytes]] = []
@@ -33,11 +27,7 @@ class Notice(Base):
 
 
 class Team(Base):
-    """슬랙 워크스페이스. (디스코드의 Guild에 대응)
-
-    슬랙의 워크스페이스/채널 ID는 'T01ABC', 'C01ABC' 같은 문자열이라
-    디스코드 시절의 BigInteger를 그대로 쓸 수 없다.
-    """
+    """슬랙 워크스페이스"""
     __tablename__ = "teams"
     team_id: Mapped[str] = mapped_column(String, primary_key=True)
     channel_id: Mapped[str] = mapped_column(String, nullable=False)
@@ -49,13 +39,6 @@ class Team(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
-
-    scraps : Mapped[list["Scrap"]] = relationship(
-        "Scrap",
-        back_populates="team",
-        cascade="all, delete-orphan",
-        passive_deletes=True,
-        )
 
 
 class Site(Base):
@@ -98,24 +81,6 @@ class Subscription(Base):
 
     team: Mapped["Team"] = relationship("Team", back_populates="subscriptions")
     site: Mapped["Site"] = relationship("Site", back_populates="subscriptions")
-
-
-class Scrap(Base):
-    __tablename__="scraps"
-
-    team_id: Mapped[str] = mapped_column(
-        String,
-        ForeignKey("teams.team_id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    url: Mapped[str] = mapped_column(
-        String,
-        ForeignKey("notices.url", ondelete="CASCADE"),
-        primary_key=True,
-    )
-
-    team: Mapped["Team"] = relationship("Team", back_populates="scraps")
-    notice: Mapped["Notice"] = relationship("Notice", back_populates="scraps")
 
 
 @dataclass
