@@ -68,6 +68,10 @@ def init_db():
         conn.execute(
             text("ALTER TABLE notices DROP COLUMN IF EXISTS notified_claude")
         )
+        # 스크랩 기능을 걷어내면서 쓸모없어진 테이블. (디스코드 백업 테이블은 그대로 둔다)
+        conn.execute(
+            text("DROP TABLE IF EXISTS scraps")
+        )
     print("스키마 마이그레이션 확인 완료!")
 
 # ==========Notice DB===================
