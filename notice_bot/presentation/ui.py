@@ -302,6 +302,9 @@ def subscribe_blocks(site_names: list[str], enabled: list[str]) -> list[dict]:
     if chosen:
         element["initial_options"] = chosen
 
+    # 멀티 셀렉트는 actions 블록에 넣을 수 없다. (슬랙이 invalid_blocks로 거부하는데
+    # respond()는 그 400을 삼켜버려서 '버튼이 먹통'으로만 보인다) section의
+    # accessory 자리에 달아야 한다.
     return [
         {
             "type": "section",
@@ -309,8 +312,8 @@ def subscribe_blocks(site_names: list[str], enabled: list[str]) -> list[dict]:
                 "type": "mrkdwn",
                 "text": "*📋 구독 설정*\n고른 사이트만 공지를 받습니다. 선택을 바꾸면 바로 저장됩니다.",
             },
+            "accessory": element,
         },
-        {"type": "actions", "elements": [element]},
         {"type": "actions", "elements": [_button("⬅️ 패널로", ACT_OPEN_PANEL)]},
     ]
 
