@@ -1,7 +1,5 @@
 """슬랙 봇 (Socket Mode).
-
-디스코드 시절의 bot.py를 대신한다. Socket Mode라 공인 IP나 HTTPS 인증서가
-필요 없어서 라즈베리파이처럼 공유기 뒤에 있는 기기에서도 그대로 돈다.
+Socket Mode : 공인 IP나 HTTPS 인증서가 필요 없어서 라즈베리파이처럼 공유기 뒤에 있는 기기에서도 그대로 돈다.
 """
 
 from __future__ import annotations

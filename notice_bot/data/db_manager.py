@@ -442,13 +442,9 @@ def upsert_site_json(site: Site) -> None:
     if site.detail_url_template:
         entry["detail_url_template"] = site.detail_url_template
 
-    sites = data.get("sites", [])
-    for i, existing in enumerate(sites):
-        if existing.get("site_name") == site.site_name:
-            sites[i] = entry
-            break
-    else:
-        sites.append(entry)
+    sites = [s for s in data.get("sites", []) if s.get("site_name") != site.site_name]
+    sites.append(entry)
+    sites.sort(key=lambda s: s.get("site_name", ""))
 
     data["sites"] = sites
     path.write_text(
@@ -458,7 +454,7 @@ def upsert_site_json(site: Site) -> None:
 
 def read_all_site_name()->list[str]:
     with session() as db:
-        return list(db.scalars(select(Site.site_name)).all())
+        return sorted(db.scalars(select(Site.site_name)).all())
 
 
 def read_site(site_name:str)->Site|None:
