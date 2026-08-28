@@ -80,6 +80,7 @@ class CNU_NOTICE_BOT:
         )
         self.client = self.app.client
         self.bot_user_id: str | None = None
+        self.bot_id: str | None = None
         self._handler: AsyncSocketModeHandler | None = None
         self._closed = False
         self._register_handlers()
@@ -89,7 +90,11 @@ class CNU_NOTICE_BOT:
     async def start(self):
         auth = await self.client.auth_test()
         self.bot_user_id = auth["user_id"]
-        print(f"Logged in as {auth['user']} ({auth['team']})\n노티스봇 가동!")
+        # 인박스에서 봇 자신이 쓴 글을 걸러내려면 봇 계정 ID(U...)와
+        # 앱 자격으로 쓸 때 붙는 봇 ID(B...)가 둘 다 필요하다.
+        self.bot_id = auth.get("bot_id")
+        print(f"[부팅] {auth['user']} ({auth['team']}) 로 로그인했습니다.")
+        print("[부팅] Run Notice_Bot...")
 
         # 꺼져 있는 동안 인박스에 쌓인 요약이 있으면 먼저 처리하고 시작한다.
         if feed_service.is_enabled():
@@ -220,14 +225,8 @@ class CNU_NOTICE_BOT:
                 return
             if not feed_service.is_inbox(event.get("channel", "")):
                 return
-            # 편집/삭제 알림과 봇 자신이 남긴 메세지는 무시한다.
-            if event.get("subtype") or event.get("user") == self.bot_user_id:
-                return
-            if not feed_service.is_allowed_author(event.get("user", "")):
-                print(f"[피드] 허용되지 않은 작성자라 무시합니다. user={event.get('user')}")
-                return
 
-            await self._handle_feed_text(event.get("text", ""))
+            await self._consume_feed_message(event, source="이벤트")
 
         @app.event("member_joined_channel")
         async def on_join(body, client):
@@ -465,12 +464,12 @@ class CNU_NOTICE_BOT:
 
     async def send_notice(self):
         try:
-            print("크롤링을 시작합니다...")
+            print("[공지 발송] 크롤링을 시작합니다...")
             if not settings.site_list:
-                raise Exception("site_list 비었음")
+                raise Exception("[공지 발송] site_list 비었음")
 
             for i, site_name in enumerate(settings.site_list, start=1):
-                print(f"{i}번째 사이트 크롤링 중...")
+                print(f"[공지 발송] {i}번째 사이트 크롤링 중...")
 
                 try:
                     # 크롤링/requests는 blocking이라 별도 스레드로 보낸다.
@@ -602,6 +601,28 @@ class CNU_NOTICE_BOT:
         )
         return list(dict.fromkeys(t for t in targets if t))
 
+    def _is_self(self, message: dict) -> bool:
+        """봇이 인박스에 남긴 글을 자기가 다시 읽는 것을 막는다."""
+        user = message.get("user")
+        bot_id = message.get("bot_id")
+        return bool(
+            (user and user == self.bot_user_id) or (bot_id and bot_id == self.bot_id)
+        )
+
+    async def _consume_feed_message(self, message: dict, *, source: str) -> int:
+        """인박스 메세지 하나를 걸러 처리한다. 이벤트와 따라잡기가 같이 쓴다."""
+        if not feed_service.is_readable(message):
+            return 0
+        if self._is_self(message):
+            return 0
+
+        author = feed_service.author_of(message)
+        if not feed_service.is_allowed_author(author):
+            print(f"[피드] 허용되지 않은 작성자라 무시합니다. ({source}) author={author}")
+            return 0
+
+        return await self._handle_feed_text(feed_service.text_of(message))
+
     async def _handle_feed_text(self, text: str) -> int:
         """인박스 메세지 하나를 처리한다. 돌려주는 값은 실제로 보낸 항목 수."""
         try:
@@ -611,6 +632,10 @@ class CNU_NOTICE_BOT:
             return 0
 
         if not items:
+            # 조용히 사라지면 원인을 못 찾는다. 무엇 때문에 안 나갔는지는 남긴다.
+            if not label:
+                head = " ".join((text or "").split())[:120]
+                print(f"[피드] 요약 JSON을 찾지 못했습니다. 앞부분={head!r}")
             return 0
 
         targets = self._feed_targets()
@@ -650,11 +675,7 @@ class CNU_NOTICE_BOT:
         sent = 0
         # 오래된 것부터 처리해야 발송 순서가 올라온 순서와 같아진다.
         for message in reversed(res.get("messages", []) or []):
-            if message.get("subtype") or message.get("user") == self.bot_user_id:
-                continue
-            if not feed_service.is_allowed_author(message.get("user", "")):
-                continue
-            sent += await self._handle_feed_text(message.get("text", ""))
+            sent += await self._consume_feed_message(message, source="따라잡기")
 
         if not sent:
             return 0, "새로 올라온 루틴 요약이 없습니다."

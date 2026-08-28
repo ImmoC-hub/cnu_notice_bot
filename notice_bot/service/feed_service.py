@@ -30,6 +30,10 @@ from models import Notice
 # 루틴이 ```json ... ``` 코드블록으로 감싸 올리는 경우가 많다.
 _FENCE = re.compile(r"```(?:json)?\s*(.+?)\s*```", re.DOTALL)
 
+# 이 subtype만 본문이 있는 진짜 메세지다. ""는 사람이 그냥 쓴 것,
+# "bot_message"는 앱(=루틴)이 올린 것.
+_ACCEPTED_SUBTYPES = {"", "bot_message", "file_share", "thread_broadcast"}
+
 
 def is_enabled() -> bool:
     return bool(settings.feed_enabled and settings.feed_inbox_channel_id)
@@ -39,11 +43,56 @@ def is_inbox(channel_id: str) -> bool:
     return bool(channel_id) and channel_id == settings.feed_inbox_channel_id
 
 
-def is_allowed_author(user_id: str) -> bool:
-    """작성자를 제한해뒀다면 그 사람이 올린 것만 받는다."""
+def is_allowed_author(author_id: str) -> bool:
+    """작성자를 제한해뒀다면 그 쪽이 올린 것만 받는다.
+
+    루틴은 사람이 아니라 클로드 앱 자격으로 올리므로, 제한을 걸 거면
+    사람의 `U...`가 아니라 앱의 `B...`(bot_id)나 `A...`(app_id)를 적어야 한다.
+    """
     if not settings.feed_inbox_author_ids:
         return True
-    return user_id in settings.feed_inbox_author_ids
+    return author_id in settings.feed_inbox_author_ids
+
+
+def is_readable(message: dict) -> bool:
+    """읽어볼 가치가 있는 메세지인지. 편집/삭제/입장 알림 따위는 버린다.
+
+    루틴이 올린 메세지는 사람이 아니라 앱이 쓴 것이라 subtype이 'bot_message'로
+    온다. 이걸 '수정된 메세지'와 같이 취급해 버리면 루틴 요약이 영영 안 들어온다.
+    """
+    return str(message.get("subtype") or "") in _ACCEPTED_SUBTYPES
+
+
+def author_of(message: dict) -> str:
+    """사람이 올렸으면 사용자 ID, 앱이 올렸으면 봇/앱 ID."""
+    return str(
+        message.get("user") or message.get("bot_id") or message.get("app_id") or ""
+    )
+
+
+def text_of(message: dict) -> str:
+    """메세지에서 글자를 모두 긁어 모은다.
+
+    앱이 올린 메세지는 본문이 text가 아니라 attachments/blocks 안에 들어 있는
+    경우가 있어서, 한 군데만 보면 빈손으로 돌아오게 된다.
+    """
+    parts: list[str] = []
+
+    def walk(node) -> None:
+        if isinstance(node, str):
+            parts.append(node)
+        elif isinstance(node, list):
+            for child in node:
+                walk(child)
+        elif isinstance(node, dict):
+            for key in ("text", "fallback", "elements", "attachments", "blocks"):
+                if key in node:
+                    walk(node[key])
+
+    walk(message.get("text"))
+    walk(message.get("attachments"))
+    walk(message.get("blocks"))
+    return "\n".join(p for p in parts if p)
 
 
 def extract(text: str) -> dict | None:
