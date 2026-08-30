@@ -144,21 +144,21 @@ def _to_notice(kind: str, raw: dict) -> Notice | None:
     return notice
 
 
-def take_new(text: str) -> tuple[str, list[Notice]]:
-    """인박스 메세지 하나를 읽어 아직 안 보낸 항목만 돌려준다. (표시용 이름, 항목들)"""
+def take_new(text: str) -> tuple[str, str, list[Notice]]:
+    """인박스 메세지 하나를 읽어 아직 안 보낸 항목만 돌려준다. (종류, 표시용 이름, 항목들)"""
     feed = extract(text)
     if not feed:
-        return "", []
+        return "", "", []
 
     kind = str(feed.get("kind") or "").strip()
     if not kind:
-        return "", []
+        return "", "", []
     label = str(feed.get("label") or kind).strip() or kind
 
     raw_items = feed.get("items")
     if not isinstance(raw_items, list):
         print(f"[피드] items가 배열이 아닙니다. kind={kind}")
-        return label, []
+        return kind, label, []
 
     items = []
     for raw in raw_items:
@@ -169,6 +169,6 @@ def take_new(text: str) -> tuple[str, list[Notice]]:
         items.append(notice)
 
     if not items:
-        return label, []
+        return kind, label, []
 
-    return label, db_manager.get_new_feed(f"feed:{kind}", items)
+    return kind, label, db_manager.get_new_feed(f"feed:{kind}", items)

@@ -115,6 +115,7 @@ class Setting:
     feed_inbox_channel_id: str = ""
     feed_inbox_author_ids: list[str] = field(default_factory=list)
     feed_channel_ids: list[str] = field(default_factory=list)
+    feed_channel_ids_by_kind: dict[str, list[str]] = field(default_factory=dict)
     feed_history_limit: int = 20
 
     site_list: list[str] | None = None

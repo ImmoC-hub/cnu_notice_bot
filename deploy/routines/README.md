@@ -32,7 +32,10 @@
 ```
 
 `kind`가 없거나 `id`/`title`/`summary` 중 하나라도 비면 그 항목은 건너뛴다.
-발송 대상은 루틴이 아니라 봇의 `.env`(`FEED_CHANNEL_IDS`)가 정한다 — 채널 ID를 프롬프트에 적지 않는다.
+발송 대상은 루틴이 아니라 봇의 `.env`가 정한다 — 채널 ID를 프롬프트에 적지 않는다.
+`kind`별로 다른 채널에 보내고 싶으면 `FEED_CHANNEL_IDS_NEWS`, `FEED_CHANNEL_IDS_SCHOLARSHIP`처럼
+`FEED_CHANNEL_IDS_<KIND대문자>`를 쓴다. 해당 kind의 전용 변수가 비어 있으면 `FEED_CHANNEL_IDS`로
+떨어진다.
 
 루틴은 사람이 아니라 **클로드 앱 자격**으로 인박스에 글을 올린다. 그래서 봇이 받는
 메세지에는 `user` 대신 `bot_id`가 붙고 `subtype`이 `bot_message`로 온다.

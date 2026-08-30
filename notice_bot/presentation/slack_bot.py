@@ -595,9 +595,11 @@ class CNU_NOTICE_BOT:
             return await self._open_dm(target)
         return target
 
-    def _feed_targets(self) -> list[str]:
-        targets = settings.feed_channel_ids or (
-            [settings.admin_channel_id] if settings.admin_channel_id else []
+    def _feed_targets(self, kind: str) -> list[str]:
+        targets = (
+            settings.feed_channel_ids_by_kind.get(kind, [])
+            or settings.feed_channel_ids
+            or ([settings.admin_channel_id] if settings.admin_channel_id else [])
         )
         return list(dict.fromkeys(t for t in targets if t))
 
@@ -626,7 +628,7 @@ class CNU_NOTICE_BOT:
     async def _handle_feed_text(self, text: str) -> int:
         """인박스 메세지 하나를 처리한다. 돌려주는 값은 실제로 보낸 항목 수."""
         try:
-            label, items = await asyncio.to_thread(feed_service.take_new, text)
+            kind, label, items = await asyncio.to_thread(feed_service.take_new, text)
         except Exception as exc:
             print(f"[피드] 파싱 실패: {exc}")
             return 0
@@ -638,7 +640,7 @@ class CNU_NOTICE_BOT:
                 print(f"[피드] 요약 JSON을 찾지 못했습니다. 앞부분={head!r}")
             return 0
 
-        targets = self._feed_targets()
+        targets = self._feed_targets(kind)
         if not targets:
             print("[피드] 받을 곳이 없습니다. .env의 FEED_CHANNEL_IDS를 확인해주세요.")
             return 0

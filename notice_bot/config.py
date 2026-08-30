@@ -56,5 +56,10 @@ settings = Setting(
     feed_inbox_channel_id=os.getenv("FEED_INBOX_CHANNEL_ID", "").strip(),
     feed_inbox_author_ids=[s for s in os.getenv("FEED_INBOX_AUTHOR_IDS", "").replace(" ", "").split(",") if s],
     feed_channel_ids=[s for s in os.getenv("FEED_CHANNEL_IDS", "").replace(" ", "").split(",") if s],
+    feed_channel_ids_by_kind={
+        kind: ids
+        for kind in ("news", "scholarship")
+        if (ids := [s for s in os.getenv(f"FEED_CHANNEL_IDS_{kind.upper()}", "").replace(" ", "").split(",") if s])
+    },
     feed_history_limit=int(os.getenv("FEED_HISTORY_LIMIT", "").strip() or 20),
 )
