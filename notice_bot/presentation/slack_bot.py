@@ -133,6 +133,7 @@ class CNU_NOTICE_BOT:
     async def run_jobs(self):
         await self.send_notice()
         await self.send_cyber_notice()
+        await self.send_cyber_homework()
         await self.catch_up_feed()
 
     # ======= 도우미 =======
@@ -147,6 +148,12 @@ class CNU_NOTICE_BOT:
         except SlackApiError as exc:
             print(f"[DM] 대화방을 열지 못했습니다. user_id={user_id} err={exc}")
             return None
+
+    async def _resolve_target(self, target: str) -> str | None:
+        """U로 시작하면 사람이니 DM 채널을 열고, 아니면 채널 ID 그대로 쓴다."""
+        if target.startswith("U"):
+            return await self._open_dm(target)
+        return target
 
     # ======= 핸들러 등록 =======
 
@@ -546,54 +553,83 @@ class CNU_NOTICE_BOT:
             except Exception as exc:
                 print(f"[이미지 업로드 실패] channel_id={channel_id} err={exc}")
 
-    # ======= 사이버캠퍼스 공지 발송 (DM 전용) =======
+    # ======= 사이버캠퍼스 공지/과제 발송 =======
+
+    def _cyber_homework_channel(self) -> str:
+        """과제를 받을 채널. 따로 지정하지 않았으면 공지와 같은 채널로 보낸다."""
+        return settings.cyber_homework_channel_id or settings.cyber_notice_channel_id
 
     async def send_cyber_notice(
-        self, *, only_user_id: str | None = None
+        self, *, only_channel: str | None = None
     ) -> tuple[int | None, str]:
-        """수강 과목 공지를 계정 주인에게 DM으로 보낸다.
+        """수강 과목 공지를 지정된 채널로 보낸다.
 
-        개인 계정으로 로그인해 가져오는 정보라 채널이 아니라 DM으로만 보낸다.
+        개인 계정으로 로그인해 가져오는 정보라 워크스페이스 구독 대상으로 두지 않고,
+        .env에 직접 적어둔 채널(CYBER_NOTICE_CHANNEL_ID)로만 보낸다.
         돌려주는 값은 (보낸 공지 수, 사람이 읽을 메세지). 실패하면 (None, 사유).
         """
+        return await self._send_cyber(
+            cyber_service.get_message,
+            only_channel or settings.cyber_notice_channel_id,
+            site_name=cyber_service.SITE_NAME,
+            label="공지",
+            env_name="CYBER_NOTICE_CHANNEL_ID",
+        )
+
+    async def send_cyber_homework(
+        self, *, only_channel: str | None = None
+    ) -> tuple[int | None, str]:
+        """수강 과목 과제를 지정된 채널로 보낸다.
+
+        CYBER_HOMEWORK_CHANNEL_ID를 채우면 공지와 다른 채널로 갈라 받을 수 있고,
+        비워두면 공지와 같은 채널로 간다. 어느 쪽이든 공지와 별개의 메세지로 나간다.
+        """
+        return await self._send_cyber(
+            cyber_service.get_homework_message,
+            only_channel or self._cyber_homework_channel(),
+            site_name=cyber_service.HOMEWORK_SITE_NAME,
+            label="과제",
+            env_name="CYBER_HOMEWORK_CHANNEL_ID",
+        )
+
+    async def _send_cyber(
+        self,
+        collect,
+        target: str,
+        *,
+        site_name: str,
+        label: str,
+        env_name: str,
+    ) -> tuple[int | None, str]:
         if not cyber_service.is_enabled():
             return None, "사이버캠퍼스 기능이 꺼져 있습니다. `.env`의 `CYBER_ENABLED`를 확인해주세요."
 
-        targets = settings.cyber_dm_user_ids
-        if only_user_id is not None:
-            targets = [only_user_id]
-        if not targets:
-            return None, "DM 받을 사람이 없습니다. `.env`의 `CYBER_DM_USER_IDS`를 설정해주세요."
+        if not target:
+            return None, f"받을 채널이 없습니다. `.env`의 `{env_name}`를 설정해주세요."
 
-        print("사이버캠퍼스 크롤링을 시작합니다...")
+        print(f"사이버캠퍼스 {label} 크롤링을 시작합니다...")
         try:
-            notices = await asyncio.to_thread(cyber_service.get_message)
+            notices = await asyncio.to_thread(collect)
         except CyberError as exc:
-            print(f"[사이버캠퍼스] 크롤링 실패: {exc}")
-            return None, f"공지를 가져오지 못했습니다.\n{exc}"
+            print(f"[사이버캠퍼스] {label} 크롤링 실패: {exc}")
+            return None, f"{label}를 가져오지 못했습니다.\n{exc}"
         except Exception as exc:
             print(f"[사이버캠퍼스] 알 수 없는 오류: {exc}")
-            return None, f"공지를 가져오는 중 오류가 발생했습니다.\n{exc}"
+            return None, f"{label}를 가져오는 중 오류가 발생했습니다.\n{exc}"
 
         if not notices:
-            return 0, "새로 올라온 사이버캠퍼스 공지가 없습니다."
+            return 0, f"새로 올라온 사이버캠퍼스 {label}가 없습니다."
 
-        for user_id in targets:
-            dm_channel = await self._open_dm(user_id)
-            if not dm_channel:
-                continue
-            await self._post_notices(dm_channel, cyber_service.SITE_NAME, notices)
+        channel_id = await self._resolve_target(target)
+        if not channel_id:
+            return None, f"채널({target})을 찾지 못했습니다."
 
-        print(f"사이버캠퍼스 공지 {len(notices)}건 발송 완료!")
-        return len(notices), f"새 공지 {len(notices)}건을 DM으로 보냈습니다."
+        await self._post_notices(channel_id, site_name, notices)
+
+        print(f"사이버캠퍼스 {label} {len(notices)}건 발송 완료!")
+        return len(notices), f"새 {label} {len(notices)}건을 보냈습니다."
 
     # ======= 루틴 요약 피드 발송 =======
-
-    async def _resolve_target(self, target: str) -> str | None:
-        """U로 시작하면 사람이니 DM 채널을 열고, 아니면 채널 ID 그대로 쓴다."""
-        if target.startswith("U"):
-            return await self._open_dm(target)
-        return target
 
     def _feed_targets(self, kind: str) -> list[str]:
         targets = (

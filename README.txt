@@ -72,14 +72,64 @@
 3. OAuth & Permissions -> Bot Token Scopes 에 아래를 추가
    chat:write, chat:write.public, channels:read, groups:read,
    im:write, files:write, commands, app_mentions:read
+   + 루틴 피드를 쓸 거면 인박스 채널을 읽을 스코프도 필요하다.
+     비공개 채널이면 groups:history, 공개 채널이면 channels:history
 4. Event Subscriptions 를 켜고 bot events 에 app_mention, member_joined_channel 추가
+   + 루틴 피드를 쓸 거면 인박스 채널 종류에 맞춰
+     message.groups(비공개) 또는 message.channels(공개) 도 추가
 5. Slash Commands 에서 /notice 를 만든다. (.env 의 SLACK_COMMAND 와 같아야 한다)
 6. Install to Workspace -> xoxb- 로 시작하는 토큰을 SLACK_BOT_TOKEN 에 넣는다.
 7. 공지를 받을 채널에서 /invite @봇이름 으로 봇을 초대한다.
    -> 봇이 채널에 들어가는 순간 그 채널이 기본 채널로 자동 등록된다.
 
+스코프는 추가만 해서는 반영되지 않는다. 나중에 스코프를 늘렸으면 Install to Workspace
+(재설치)를 다시 눌러 새 xoxb- 토큰을 받아 .env 에 갈아 끼워야 한다.
+
 관리자 전용 버튼(지금 발송 / 사이트 등록)은 SLACK_ADMIN_TEAM_ID 에
 적어둔 워크스페이스에서만 보인다. (워크스페이스 ID는 T 로 시작한다)
+
+
+[사이버캠퍼스 설정]
+
+내 계정으로 로그인해서 가져오는 수강 과목 공지/과제라, 다른 사이트들과 달리 채널 구독
+대상이 아니다. .env 에 적어둔 채널로만 나간다.
+
+  CYBER_ENABLED=on
+  CYBER_USER_ID= / CYBER_PASSWORD=   # 학번 / 비밀번호
+  CYBER_NOTICE_CHANNEL_ID=C...       # 공지를 받을 채널 (봇을 그 채널에 초대할 것)
+
+채널 하나만 적을 수 있고, 비어 있으면 아무데도 발송되지 않는다. 채널 ID는 슬랙에서
+'채널 세부정보 -> 맨 아래 채널 ID'로 확인한다. 내 수강 과목명이 그 채널 사람들에게
+그대로 보인다는 점만 유의할 것.
+
+공지사항과 과제는 따로 확인해서 따로 보낸다. 과제만 다른 채널로 받고 싶으면 아래를
+채운다. (비워두면 과제도 위의 공지 채널로 간다)
+
+  CYBER_HOMEWORK_CHANNEL_ID=C...
+
+과제는 과제만 주는 목록 API가 없어서, 강의실 화면과 같은 방식으로 주차 학습요소
+(/week/getStdWeekList) 와 기타 학습요소(/week/getStdEtcList) 를 받아 그 중
+module_type 이 LR(과제) 인 것만 골라낸다. 제목/제출 기간/안내문이 목록에 다 들어 있어
+본문을 따로 받아오지 않고, 짧아서 LLM 요약도 하지 않는다. 사이버캠퍼스 과제 화면은
+주소로 특정 과제를 열 수 없어서(강의실에서 넘어갈 때 브라우저 세션으로 전달한다)
+'원문 보기' 버튼은 과제 목록 화면으로 간다.
+
+python notice_bot/cyber_check.py 를 돌리면 과목별 공지/과제가 몇 건씩 잡히는지 볼 수 있다.
+
+
+[클로드 루틴 피드 설정]
+
+경로와 메세지 형식은 deploy/routines/README.md 에, 설정 항목은 notice_bot/.env.example 에 있다.
+최소한 아래 세 개는 채워야 한다.
+
+  FEED_ENABLED=on
+  FEED_INBOX_CHANNEL_ID=C...     # 루틴이 요약을 올리는 인박스 채널
+  FEED_CHANNEL_IDS=C...          # 받아볼 곳 (kind별로 나누려면 FEED_CHANNEL_IDS_NEWS 등)
+
+FEED_INBOX_CHANNEL_ID 를 비워두면 FEED_ENABLED=on 이어도 피드 경로가 통째로 꺼진다.
+로그에 아무 흔적도 남지 않으니(is_enabled() 가 false라 조용히 return 한다) 제일 먼저 확인할 것.
+
+인박스 채널에 봇을 초대하는 것과, 위 3/4번의 history 스코프 + message 이벤트도 잊지 말 것.
 
 
 [라즈베리파이로 옮기기]
@@ -107,7 +157,8 @@
    git clone <저장소> ~/cnu_notice_bot
    cd ~/cnu_notice_bot && python3 -m venv .venv
    .venv/bin/pip install -r requirements.txt
-   # .env 는 git에 없으므로 따로 복사한 뒤 DB_PATH 를 파이 쪽 값으로 고친다.
+   cp notice_bot/.env.example notice_bot/.env   # 값은 손으로 채운다
+   # .env 는 git에 없으므로 데스크톱 것을 복사해 와도 된다. DB_PATH 는 파이 쪽 값으로 고칠 것.
    # JSON_PATH 는 비워두면 notice_bot/sites_info.json 을 알아서 잡는다.
    # (윈도우에서 쓰던 notice_bot\sites_info.json 같은 값이 남아 있으면 지울 것)
    mkdir -p logs

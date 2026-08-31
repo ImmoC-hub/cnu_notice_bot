@@ -42,14 +42,16 @@ settings = Setting(
     llm_model=os.getenv("LLM_MODEL", "").strip() or "claude-haiku-4-5",
     llm_timeout=int(os.getenv("LLM_TIMEOUT_SECONDS", "").strip() or 60),
 
-    # 사이버캠퍼스 (개인 계정 → DM 발송 전용)
+    # 사이버캠퍼스 (개인 계정 → 지정 채널 발송)
     cyber_enabled=os.getenv("CYBER_ENABLED", "off").strip().lower() in _TRUE,
     cyber_user_id=os.getenv("CYBER_USER_ID", "").strip(),
     cyber_password=os.getenv("CYBER_PASSWORD", ""),
     cyber_use_cnu_auth=os.getenv("CYBER_USE_CNU_AUTH", "on").strip().lower() in _TRUE,
     cyber_list_limit=int(os.getenv("CYBER_LIST_LIMIT", "").strip() or 20),
-    # 쉼표로 구분된 슬랙 ID 목록 (U01ABC 처럼 문자열이다)
-    cyber_dm_user_ids=[s for s in os.getenv("CYBER_DM_USER_IDS", "").replace(" ", "").split(",") if s],
+    # 공지를 받을 채널 (C... / 봇이 그 채널에 들어가 있어야 한다)
+    cyber_notice_channel_id=os.getenv("CYBER_NOTICE_CHANNEL_ID", "").strip(),
+    # 과제를 받을 채널. 비워두면 위의 공지 채널로 같이 나간다.
+    cyber_homework_channel_id=os.getenv("CYBER_HOMEWORK_CHANNEL_ID", "").strip(),
 
     # 클로드 루틴 요약 피드 (루틴이 인박스 채널에 투척 -> 봇이 읽어서 대신 발송)
     feed_enabled=os.getenv("FEED_ENABLED", "off").strip().lower() in _TRUE,

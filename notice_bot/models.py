@@ -102,13 +102,15 @@ class Setting:
     llm_model: str
     llm_timeout: int
 
-    # 사이버캠퍼스(로그인 필요) — 개인 계정 기반이라 DM으로만 보낸다.
+    # 사이버캠퍼스(로그인 필요) — 개인 계정으로 가져오므로 받을 채널을 직접 지정한다.
     cyber_enabled: bool = False
     cyber_user_id: str = ""
     cyber_password: str = ""
     cyber_use_cnu_auth: bool = True
     cyber_list_limit: int = 20
-    cyber_dm_user_ids: list[str] = field(default_factory=list)
+    cyber_notice_channel_id: str = ""
+    # 과제는 공지와 다른 채널로 받을 수 있다. 비워두면 위의 공지 채널로 같이 간다.
+    cyber_homework_channel_id: str = ""
 
     # 클로드 루틴이 슬랙 인박스 채널에 올려두는 요약 피드
     feed_enabled: bool = False

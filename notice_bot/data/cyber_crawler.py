@@ -306,6 +306,51 @@ class CyberClient:
         )
         return list(body.get("list") or [])
 
+    # ---------- 과제 ----------
+
+    def get_course_homeworks(self, course: dict) -> list[dict]:
+        """과목 하나의 과제 목록.
+
+        과제만 따로 주는 목록 API는 없다. 강의실 화면이 그러듯 주차 학습요소와
+        기타 학습요소를 받아, 그 안에서 module_type이 'LR'(과제)인 것만 골라낸다.
+        나머지 타입은 LV(동영상) LS(자료) LD(토론) LT(팀프로젝트) LQ/LE(퀴즈/시험)다.
+        """
+        course_id = course.get("course_id")
+        class_no = course.get("class_no")
+        course_nm = course.get("course_nm") or ""
+
+        homeworks: list[dict] = []
+        seen: set = set()
+
+        def add(homework: dict | None) -> None:
+            if not homework or homework["report_no"] in seen:
+                return
+            seen.add(homework["report_no"])
+            homework["course_nm"] = course_nm
+            homeworks.append(homework)
+
+        weeks = self.api(
+            "/week/getStdWeekList",
+            {"course_id": course_id, "class_no": class_no, "is_current": "Y"},
+        ).get("week_list") or []
+
+        for week in weeks:
+            for seq in week.get("seq_list") or []:
+                for item in seq.get("learning_list") or []:
+                    if item.get("module_type") == MODULE_HOMEWORK:
+                        add(_homework_from_week(item, week))
+
+        etc = self.api(
+            "/week/getStdEtcList",
+            {"course_id": course_id, "is_current": "Y"},
+        ).get("etc_list") or []
+
+        for item in etc:
+            if item.get("module_type") == MODULE_HOMEWORK:
+                add(_homework_from_etc(item))
+
+        return homeworks
+
     def get_notice_content(self, boarditem_no, *, is_course: bool = True) -> str:
         """공지 본문(HTML)을 평문으로 바꿔 돌려준다. 실패해도 예외 대신 빈 문자열."""
         path = "/board/notice/info" if is_course else "/agenda/notice/info"
@@ -377,6 +422,107 @@ def pick_date(item: dict) -> str:
     return ""
 
 
+# ======================= 과제 항목 해석 =======================
+
+# 학습요소 중 과제를 가리키는 코드. (LMS가 module_type으로 내려준다)
+MODULE_HOMEWORK = "LR"
+
+
+def _join_dt(day, hour=None, minute=None) -> str:
+    """'2026-09-01' + '23' + '59' → '2026-09-01 23:59'. 시/분이 없으면 날짜만."""
+    day = (str(day or "")).strip()
+    if not day:
+        return ""
+    if hour is None or str(hour).strip() == "":
+        return day
+    return f"{day} {str(hour).strip().zfill(2)}:{str(minute or '0').strip().zfill(2)}"
+
+
+def _homework_from_week(item: dict, week: dict) -> dict:
+    """주차 안에 들어 있는 과제. (제목/기간이 주차 학습요소 필드에 담겨 있다)"""
+    return {
+        "report_no": item.get("contents_id"),
+        "title": (item.get("weekseq_nm") or "").strip(),
+        "content": item.get("weekseq_content") or "",
+        "start": _join_dt(
+            item.get("weekseq_str_dt"),
+            item.get("weekseq_str_dt_hour"),
+            item.get("weekseq_str_dt_min"),
+        ),
+        "end": _join_dt(
+            item.get("weekseq_end_dt"),
+            item.get("weekseq_end_dt_hour"),
+            item.get("weekseq_end_dt_min"),
+        ),
+        "add_start": (item.get("report_add_str_dt") or "").strip(),
+        "add_end": (item.get("report_add_end_dt") or "").strip(),
+        "week_no": week.get("week_no"),
+    }
+
+
+def _homework_from_etc(item: dict) -> dict:
+    """주차에 속하지 않는 '기타 학습요소' 과제. 필드 이름이 주차 쪽과 다르다."""
+    return {
+        "report_no": item.get("report_no"),
+        "title": (item.get("report_nm") or "").strip(),
+        "content": item.get("report_content") or "",
+        "start": (item.get("apply_str_dt") or "").strip(),
+        "end": (item.get("apply_end_dt") or "").strip(),
+        "add_start": (item.get("add_str_dt") or "").strip(),
+        "add_end": (item.get("add_end_dt") or "").strip(),
+        "week_no": None,
+    }
+
+
+def homework_detail_url(report_no) -> str:
+    """과제 상세 페이지 주소.
+
+    과제 화면은 공지와 달리 주소로 특정 과제를 열 수 없고(강의실에서 넘어갈 때
+    브라우저 세션에 담아 전달한다) 과제 목록 화면이 열린다. 그래도 공지마다
+    주소가 달라야 DB에서 구분되므로 report_no를 붙여둔다.
+    """
+    return f"{LMS_URL}/std/task?report_no={report_no}"
+
+
+def is_homework_url(url: str) -> bool:
+    return "/std/task?" in url
+
+
+def homework_title(homework: dict) -> str:
+    title = homework.get("title") or "(제목 없음)"
+    course = (homework.get("course_nm") or "").strip()
+    week_no = homework.get("week_no")
+    if week_no:
+        title = f"{week_no}주차 · {title}"
+    return f"[{course}] {title}" if course else title
+
+
+def homework_date(homework: dict) -> str:
+    """목록 정렬과 메세지 부제목에 쓰는 값. 마감일이 곧 과제의 '날짜'다."""
+    end = homework.get("end") or ""
+    return f"{end} 마감" if end else (homework.get("start") or "")
+
+
+def homework_body(homework: dict) -> str:
+    """제출 기간과 안내문을 슬랙에 그대로 띄울 본문으로 만든다."""
+    lines = []
+
+    period = " ~ ".join(x for x in (homework.get("start"), homework.get("end")) if x)
+    if period:
+        lines.append(f"*제출 기간* {period}")
+
+    add_period = " ~ ".join(x for x in (homework.get("add_start"), homework.get("add_end")) if x)
+    if add_period:
+        lines.append(f"*추가 제출 기간* {add_period}")
+
+    guide = _strip_html(homework.get("content") or "")
+    if guide:
+        lines.append("")
+        lines.append(guide)
+
+    return "\n".join(lines)
+
+
 # ======================= 연결 점검용 =======================
 
 
@@ -397,6 +543,7 @@ def check() -> None:
     print(f"현재 학기 : {term_year}학년도 {term_cd} / 수강 과목 {len(courses)}개\n")
 
     total = 0
+    homework_total = 0
     for course in courses:
         items = client.get_course_notices(course, limit=settings.cyber_list_limit)
         total += len(items)
@@ -404,11 +551,17 @@ def check() -> None:
         for item in items[:3]:
             print(f"   - {pick_date(item)} | {item.get('boarditem_title')}")
 
+        homeworks = client.get_course_homeworks(course)
+        homework_total += len(homeworks)
+        print(f"[{course.get('course_nm')}] 과제 {len(homeworks)}건")
+        for homework in homeworks[:3]:
+            print(f"   - {homework_date(homework)} | {homework.get('title')}")
+
     agenda = client.get_agenda_notices(limit=3)
     print(f"\n[알림마당(전체 공지)] {len(agenda)}건")
     for item in agenda[:3]:
         print(f"   - {pick_date(item)} | {item.get('boarditem_title')}")
 
-    print(f"\n과목 공지 총 {total}건.")
-    if total == 0:
-        print("※ 아직 등록된 과목 공지가 없습니다. (학기 시작 전이면 정상입니다)")
+    print(f"\n과목 공지 총 {total}건, 과제 총 {homework_total}건.")
+    if total == 0 and homework_total == 0:
+        print("※ 아직 등록된 과목 공지/과제가 없습니다. (학기 시작 전이면 정상입니다)")
