@@ -6,11 +6,54 @@ from models import Notice
 import base64
 import re
 import binascii
+import threading
+import time
+
+# plus.cnu.ac.kr 같은 학교 서버는 첫 응답까지 15~20초가 걸릴 때가 있다.
+# (연결 대기, 응답 대기) 를 따로 두어 응답만 넉넉히 기다리고,
+# 그래도 실패하면 사이트를 통째로 건너뛰지 않도록 몇 번 더 시도한다.
+REQUEST_TIMEOUT = (10, 40)
+REQUEST_TRIES = 3
+RETRY_BACKOFF = 2  # 재시도 간격(초). 시도할수록 2초, 4초로 늘어난다.
+
+# 세션을 재사용하면 연결(TLS 포함)을 다시 맺지 않아 재시도가 훨씬 빨리 끝난다.
+# requests.Session은 스레드 안전이 보장되지 않아 스레드마다 하나씩 둔다.
+_local = threading.local()
+
+
+def _get_session() -> requests.Session:
+    session = getattr(_local, "session", None)
+    if session is None:
+        session = requests.Session()
+        _local.session = session
+    return session
+
+
+def request_get(url: str, headers: dict | None = None, *, timeout=REQUEST_TIMEOUT):
+    """GET 요청. 타임아웃/연결 끊김이면 REQUEST_TRIES번까지 다시 시도한다."""
+    session = _get_session()
+    last_exc: Exception | None = None
+
+    for attempt in range(1, REQUEST_TRIES + 1):
+        try:
+            response = session.get(
+                url, headers=headers or settings.request_headers, timeout=timeout
+            )
+            response.raise_for_status()
+            return response
+        except (requests.Timeout, requests.ConnectionError) as exc:
+            last_exc = exc
+            if attempt < REQUEST_TRIES:
+                wait = RETRY_BACKOFF * attempt
+                print(f"[재시도 {attempt}/{REQUEST_TRIES - 1}] 응답이 없어 {wait}초 후 다시 시도합니다: {url}")
+                time.sleep(wait)
+
+    raise last_exc
+
 
 def fetch_html(url:str):
     try:
-        response = requests.get(url,headers=settings.request_headers, timeout = 15)
-        response.raise_for_status()
+        response = request_get(url)
         response.encoding = response.apparent_encoding
         return response.text
     except Exception as exc:
@@ -214,8 +257,7 @@ def get_image(src: str, notice_url: str, *, max_bytes: int = 8 * 1024 * 1024):
         image_headers = dict(settings.request_headers)
         image_headers["Referer"] = notice_url
 
-        response = requests.get(img_url, headers=image_headers, timeout=15)
-        response.raise_for_status()
+        response = request_get(img_url, image_headers)
 
         raw = response.content
         if len(raw) > max_bytes:
