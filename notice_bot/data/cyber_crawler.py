@@ -38,6 +38,10 @@ _SEC_KEY = b"dJoviA4NUgrSM73R5uIrNaJtPCd1zA78"
 _IV = b"\x00" * 16
 
 
+# 세션이 만료됐을 때 API가 header.code로 돌려주는 값. (본문은 평문 JSON이다)
+_AUTH_ERROR_CODES = (401, 403, "401", "403")
+
+
 class CyberError(Exception):
     """사이버캠퍼스 로그인/크롤링 실패."""
 
@@ -219,12 +223,9 @@ class CyberClient:
         try:
             parsed = response.json()
         except ValueError:
-            # 세션이 끊기면 JSON 대신 로그인 페이지(HTML)가 돌아온다.
+            # 세션이 끊기면 JSON 대신 로그인 페이지(HTML)가 돌아오기도 한다.
             if allow_relogin:
-                print("[사이버캠퍼스] 세션이 만료된 것 같아 다시 로그인합니다...")
-                self.logged_in = False
-                self.login()
-                return self._request(base, path, payload, allow_relogin=False)
+                return self._relogin_and_retry(base, path, payload)
             raise CyberError(
                 f"{path} 호출 응답이 JSON이 아닙니다. (status={response.status_code}) "
                 "계정 정보나 로그인 방식(CYBER_USE_CNU_AUTH)을 확인해주세요."
@@ -232,10 +233,26 @@ class CyberClient:
 
         header = parsed.get("header") or {}
         code = header.get("code")
+
+        # 봇은 계속 떠 있으면서 세션 하나를 오래 쓰기 때문에, 다음 확인 때
+        # 서버 쪽 세션이 이미 만료돼 있는 경우가 흔하다. 그때는 JSON 안에
+        # 401(인증 만료)이 담겨 오므로, 다시 로그인하고 같은 요청을 한 번 더 보낸다.
+        if code in _AUTH_ERROR_CODES and allow_relogin:
+            return self._relogin_and_retry(base, path, payload)
+
         if code != 200:
             raise CyberError(f"{path} 호출 실패 (code={code}, msg={header.get('msg')})")
 
         return parsed.get("body") or {}
+
+    def _relogin_and_retry(self, base: str, path: str, payload: dict) -> dict:
+        """세션이 만료됐을 때 새로 로그인하고 같은 요청을 한 번만 다시 보낸다."""
+        print("[사이버캠퍼스] 세션이 만료되어 다시 로그인합니다...")
+        self.logged_in = False
+        # 만료된 쿠키를 그대로 들고 가면 새 로그인까지 거부당할 수 있어 비운다.
+        self.session.cookies.clear()
+        self.login()
+        return self._request(base, path, payload, allow_relogin=False)
 
     def api(self, path: str, payload: dict, *, base: str = LMS_URL) -> dict:
         with self._lock:
