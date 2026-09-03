@@ -95,6 +95,15 @@ def text_of(message: dict) -> str:
     return "\n".join(p for p in parts if p)
 
 
+def _loads(text: str) -> dict | None:
+    """JSON 한 덩어리를 읽어본다. 사전이 아니거나 형식이 깨졌으면 None."""
+    try:
+        feed = json.loads(text)
+    except json.JSONDecodeError:
+        return None
+    return feed if isinstance(feed, dict) else None
+
+
 def extract(text: str) -> dict | None:
     """메세지 본문에서 피드 JSON을 뽑아낸다. 못 찾으면 None."""
     if not text:
@@ -103,18 +112,20 @@ def extract(text: str) -> dict | None:
     match = _FENCE.search(text)
     candidate = match.group(1) if match else text
 
+    end = candidate.rfind("}")
+    if end == -1:
+        return None
+
     # 코드블록이 없으면 앞뒤에 인삿말이 붙어 있을 수 있으니 중괄호 범위만 잘라 쓴다.
     start = candidate.find("{")
-    end = candidate.rfind("}")
-    if start == -1 or end <= start:
-        return None
+    if start != -1 and end > start:
+        feed = _loads(candidate[start : end + 1])
+        if feed is not None:
+            return feed
 
-    try:
-        feed = json.loads(candidate[start : end + 1])
-    except json.JSONDecodeError:
-        return None
-
-    return feed if isinstance(feed, dict) else None
+    # 루틴이 코드블록 첫 줄을 흘려 여는 중괄호가 통째로 빠지는 일이 있다.
+    # 그러면 위에서 찾은 '{'는 items 안쪽 것이라 파싱이 깨진다. 앞에 하나 붙여 다시 본다.
+    return _loads("{" + candidate[: end + 1].lstrip())
 
 
 def _to_notice(kind: str, raw: dict) -> Notice | None:
