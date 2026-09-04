@@ -183,3 +183,8 @@ def take_new(text: str) -> tuple[str, str, list[Notice]]:
         return kind, label, []
 
     return kind, label, db_manager.get_new_feed(f"feed:{kind}", items)
+
+
+def forget(kind: str, items: list[Notice]) -> None:
+    """보내지 못한 항목을 '보냄' 기록에서 지운다. 다음 따라잡기 때 다시 시도한다."""
+    db_manager.forget_feed(f"feed:{kind}", items)

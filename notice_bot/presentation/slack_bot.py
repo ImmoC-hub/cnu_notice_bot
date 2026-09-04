@@ -679,16 +679,28 @@ class CNU_NOTICE_BOT:
         targets = self._feed_targets(kind)
         if not targets:
             print("[피드] 받을 곳이 없습니다. .env의 FEED_CHANNEL_IDS를 확인해주세요.")
+            await asyncio.to_thread(feed_service.forget, kind, items)
             return 0
 
+        # 어느 채널로도 못 간 항목은 '보냄' 기록에서 지워 다음 따라잡기 때 다시 시도한다.
+        undelivered = {item.url: item for item in items}
         for target in targets:
             channel_id = await self._resolve_target(target)
             if not channel_id:
                 continue
-            await self._post_feed(channel_id, label, items)
+            for item in await self._post_feed(channel_id, label, items):
+                undelivered.pop(item.url, None)
 
-        print(f"[피드] {label} {len(items)}건 발송 완료!")
-        return len(items)
+        if undelivered:
+            print(f"[피드] {label} {len(undelivered)}건을 보내지 못했습니다. 다음에 다시 시도합니다.")
+            await asyncio.to_thread(
+                feed_service.forget, kind, list(undelivered.values())
+            )
+
+        sent = len(items) - len(undelivered)
+        if sent:
+            print(f"[피드] {label} {sent}건 발송 완료!")
+        return sent
 
     async def catch_up_feed(self) -> tuple[int | None, str]:
         """인박스에 밀려 있는 메세지를 훑어 아직 안 보낸 것을 발송한다.
@@ -719,7 +731,9 @@ class CNU_NOTICE_BOT:
             return 0, "새로 올라온 루틴 요약이 없습니다."
         return sent, f"루틴 요약 {sent}건을 보냈습니다."
 
-    async def _post_feed(self, channel_id: str, label: str, items: list) -> None:
+    async def _post_feed(self, channel_id: str, label: str, items: list) -> list:
+        """한 채널로 발송하고, 실제로 보낸 항목만 돌려준다."""
+        posted = []
         for item in items:
             try:
                 await self.client.chat_postMessage(
@@ -731,8 +745,12 @@ class CNU_NOTICE_BOT:
                 )
             except SlackApiError as exc:
                 error = exc.response.get("error")
-                print(f"[피드 전송실패] channel_id={channel_id} err={error}")
+                print(f"[피드 전송실패] channel_id={channel_id} title={item.title!r} err={error}")
+                # 채널 자체를 못 쓰는 상황이면 남은 항목도 마찬가지다.
                 if error in ("channel_not_found", "not_in_channel", "is_archived"):
-                    return
+                    return posted
             except Exception as exc:
-                print(f"[피드 전송실패] channel_id={channel_id} err={exc}")
+                print(f"[피드 전송실패] channel_id={channel_id} title={item.title!r} err={exc}")
+            else:
+                posted.append(item)
+        return posted

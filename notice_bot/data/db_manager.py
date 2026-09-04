@@ -167,6 +167,27 @@ def get_new_feed(feed_key:str, items:list[Notice])->list[Notice]:
 
     return new_items
 
+
+def forget_feed(feed_key:str, items:list[Notice])->None:
+    """보내지 못한 항목을 '보냄' 기록에서 지운다.
+
+    get_new_feed는 발송 전에 미리 기록해둔다. 그래야 같은 메세지를 두 번
+    읽어도(이벤트 + 따라잡기) 두 번 나가지 않는다. 그런데 그 뒤 발송이
+    실패하면 보내지도 않은 항목이 보낸 것으로 남아 영영 다시 시도하지
+    않게 된다. 그래서 발송에 실패한 항목은 여기서 도로 지운다.
+    """
+    urls = [item.url for item in items if item.url]
+    if not urls:
+        return
+
+    with session() as db:
+        db.execute(
+            delete(Notice)
+            .where(Notice.site_url==feed_key)
+            .where(Notice.url.in_(urls))
+        )
+        db.commit()
+
 #======================Subscription DB==========================
 
 def subscribe(team_id:str, site_name:str, enabled:bool)->str:
