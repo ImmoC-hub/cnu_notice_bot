@@ -95,13 +95,62 @@ def text_of(message: dict) -> str:
     return "\n".join(p for p in parts if p)
 
 
-def _loads(text: str) -> dict | None:
-    """JSON 한 덩어리를 읽어본다. 사전이 아니거나 형식이 깨졌으면 None."""
+def _loads(text: str, *, lenient: bool = False) -> dict | None:
+    """JSON 한 덩어리를 읽어본다. 사전이 아니거나 형식이 깨졌으면 None.
+
+    lenient면 문자열 안의 줄바꿈·탭 같은 제어문자도 그대로 받아준다.
+    (루틴이 본문의 개행을 \n 으로 바꾸지 않고 그냥 넣는 일이 있다)
+    """
     try:
-        feed = json.loads(text)
+        feed = json.loads(text, strict=not lenient)
     except json.JSONDecodeError:
         return None
     return feed if isinstance(feed, dict) else None
+
+
+def _escape_stray_quotes(json_text: str) -> str:
+    """문자열 값 안에 이스케이프 없이 들어온 큰따옴표를 고친다.
+
+    루틴이 기사 제목의 인용부호를 그대로 옮겨 적는 일이 있다.
+    ("이재명 대통령 "공소청 개청까지 한 달"" 처럼) 그러면 JSON이 그 자리에서
+    깨져 요약 전체가 버려진다. 문자열을 닫는 따옴표 뒤에는 :,}] 밖에 올 수
+    없으므로, 그렇지 않은 따옴표는 본문의 일부로 보고 이스케이프해준다.
+    """
+    out: list[str] = []
+    in_string = False
+    i, n = 0, len(json_text)
+
+    while i < n:
+        ch = json_text[i]
+
+        if not in_string:
+            out.append(ch)
+            in_string = ch == '"'
+            i += 1
+            continue
+
+        # 이미 이스케이프된 문자는 둘을 한 덩어리로 넘긴다.
+        if ch == "\\" and i + 1 < n:
+            out.append(json_text[i : i + 2])
+            i += 2
+            continue
+
+        if ch == '"':
+            j = i + 1
+            while j < n and json_text[j] in " \t\r\n":
+                j += 1
+            if j >= n or json_text[j] in ":,}]":
+                out.append(ch)          # 진짜 닫는 따옴표
+                in_string = False
+            else:
+                out.append('\\"')       # 본문 속 따옴표
+            i += 1
+            continue
+
+        out.append(ch)
+        i += 1
+
+    return "".join(out)
 
 
 def extract(text: str) -> dict | None:
@@ -116,16 +165,28 @@ def extract(text: str) -> dict | None:
     if end == -1:
         return None
 
+    bodies = []
     # 코드블록이 없으면 앞뒤에 인삿말이 붙어 있을 수 있으니 중괄호 범위만 잘라 쓴다.
     start = candidate.find("{")
     if start != -1 and end > start:
-        feed = _loads(candidate[start : end + 1])
+        bodies.append(candidate[start : end + 1])
+    # 루틴이 코드블록 첫 줄을 흘려 여는 중괄호가 통째로 빠지는 일이 있다.
+    # 그러면 위에서 찾은 '{'는 items 안쪽 것이라 파싱이 깨진다. 앞에 하나 붙여 다시 본다.
+    bodies.append("{" + candidate[: end + 1].lstrip())
+
+    for body in bodies:
+        feed = _loads(body)
         if feed is not None:
             return feed
 
-    # 루틴이 코드블록 첫 줄을 흘려 여는 중괄호가 통째로 빠지는 일이 있다.
-    # 그러면 위에서 찾은 '{'는 items 안쪽 것이라 파싱이 깨진다. 앞에 하나 붙여 다시 본다.
-    return _loads("{" + candidate[: end + 1].lstrip())
+    # 형식이 어긋났으면 흔한 실수(이스케이프 안 한 따옴표/개행)를 고쳐 한 번 더 본다.
+    for body in bodies:
+        feed = _loads(_escape_stray_quotes(body), lenient=True)
+        if feed is not None:
+            print("[피드] 이스케이프가 빠진 문자를 고쳐서 읽었습니다.")
+            return feed
+
+    return None
 
 
 def _to_notice(kind: str, raw: dict) -> Notice | None:
